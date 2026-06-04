@@ -138,7 +138,7 @@ export const aiChatRequest = (token: string, payload: AiChatRequestPayload) =>
     method: 'POST',
     token,
     body: payload,
-    timeoutMs: 40_000
+    timeoutMs: 60_000
   });
 
 export const marketOverviewRequest = () =>

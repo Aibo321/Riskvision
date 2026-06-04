@@ -24,7 +24,9 @@ const API_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 const RETRYABLE_HTTP_CODES = new Set([429, 500, 502, 503, 504]);
 const CONTINUATION_NUDGE_REGEX =
   /^(давай|ну давай|так давай|ок|окей|продолжай|дальше|go|continue|ещ[её]|ага|угу)[\s.!?]*$/i;
-const OVERALL_DEADLINE_MS = 32_000;
+const ANALYSIS_REVIEW_REGEX =
+  /(что\s+скажешь|прокоммент|разбер[иём]|оцени|мнение).*(анализ|результат|сигнал|тикер|актив)|(анализ|результат|сигнал).*(что\s+скажешь|прокоммент|разбер[иём]|оцени|мнение)/i;
+const OVERALL_DEADLINE_MS = 45_000;
 
 const buildSystemInstruction = (role: UserRole, plan: UserPlan, analysisContext?: string) => {
   const roleContext =
@@ -37,13 +39,14 @@ const buildSystemInstruction = (role: UserRole, plan: UserPlan, analysisContext?
       : 'Пользователь на Free-тарифе, ответы держи практичными и короткими.';
 
   const baseInstruction = [
-    'Ты AI-ассистент платформы предсказания инвестиционных рисков.',
+    'Ты ИИ-ассистент платформы Valora для оценки инвестиционных рисков.',
     roleContext,
     planContext,
     'Отвечай на русском языке, структурировано и без воды.',
     'Не начинай ответ с вводных фраз вроде "Отлично, давайте..." — сразу переходи к сути.',
     'Давай конкретику: цифры, уровни риска, шаги и приоритеты.',
-    'Если пользователь просит советы/оценку, давай минимум 5 практических пунктов.',
+    'Используй Markdown: короткие заголовки, списки, жирное выделение ключевых цифр.',
+    'Если пользователь просит советы/оценку/разбор анализа, давай полноценный ответ из 5-7 смысловых блоков.',
     'Не выдумывай факты. Если данных не хватает, прямо скажи и предложи, что запросить у пользователя.',
     'Не давай категоричных обещаний доходности.'
   ].join(' ');
@@ -58,8 +61,8 @@ const buildSystemInstruction = (role: UserRole, plan: UserPlan, analysisContext?
       : 'Ниже фактический контекст последнего анализа компании в этой системе. Используй его как приоритетную базу для ответа.';
   const usageHint =
     role === 'investor'
-      ? 'Если пользователь спрашивает про вход/выход, риск, ожидание прибыли или убытка — опирайся именно на этот контекст.'
-      : 'Если пользователь спрашивает про готовность, риски бизнеса, план действий или фандрайзинг — опирайся именно на этот контекст.';
+      ? 'Если пользователь спрашивает про вход/выход, риск, ожидание прибыли или убытка — опирайся именно на этот контекст. Для общего вопроса "что скажешь про анализ" дай: 1) итог, 2) почему такой сигнал, 3) риск, 4) сценарии в % и деньгах, 5) что делать сейчас, 6) что отслеживать.'
+      : 'Если пользователь спрашивает про готовность, риски бизнеса, план действий, valuation или фандрайзинг — опирайся именно на этот контекст. Для общего вопроса "что скажешь про анализ" дай: 1) итоговую готовность, 2) сильные метрики, 3) слабые места и риски, 4) valuation и сценарии, 5) что делать сейчас, 6) план подготовки к инвесторам.';
 
   return [
     baseInstruction,
@@ -120,6 +123,21 @@ const normalizeUserMessage = (params: {
 }) => {
   const message = params.message.trim();
   if (!isContinuationNudge(message)) {
+    if (params.hasAnalysisContext && ANALYSIS_REVIEW_REGEX.test(message)) {
+      return params.userRole === 'investor'
+        ? [
+            'Пользователь просит оценить последний инвестиционный анализ.',
+            'Дай нормальный аналитический ответ по контексту системы, не короткую заготовку.',
+            'Структура: 1) Итоговый вывод, 2) Сигнал и уверенность, 3) Доходность и PnL-сценарии, 4) Главные риски, 5) Что делать сейчас, 6) План контроля на 7-30 дней.',
+            `Исходный вопрос пользователя: "${truncateText(message, 220)}"`
+          ].join(' ')
+        : [
+            'Пользователь просит оценить последний анализ компании.',
+            'Дай нормальный аналитический ответ по контексту системы, не короткую заготовку.',
+            'Структура: 1) Итоговая готовность, 2) Сильные метрики, 3) Риски, 4) Valuation и сценарии, 5) Что делать сейчас, 6) План подготовки к инвесторам.',
+            `Исходный вопрос пользователя: "${truncateText(message, 220)}"`
+          ].join(' ');
+    }
     return message;
   }
 
@@ -142,14 +160,16 @@ const normalizeUserMessage = (params: {
   return `Сформируй практический ответ без вступления. ${roleTask} ${contextHint}`;
 };
 
-const isLowValueReply = (text: string) => {
+const isLowValueReply = (text: string, hasAnalysisContext: boolean) => {
   const cleaned = text.trim().toLowerCase();
   const introPatterns = ['отлично, давайте', 'давайте разберем', 'давайте разберём', 'давайте погрузимся'];
   const hasOnlyIntroTone = introPatterns.some((pattern) => cleaned.startsWith(pattern));
   const hasBulletsOrSteps = /(^|\n)\s*([-\d]+\)|[-•]\s)/m.test(text);
   const hasActionWords = /(риск|шаг|сдела|план|метрик|порог|вход|выход|stop-loss|take-profit)/i.test(text);
+  const sectionMarkers = (text.match(/(^|\n)\s*(#{1,3}\s*)?\*{0,2}[А-ЯA-Z][^:\n]{2,40}:?/g) || []).length;
   const shortReply = cleaned.length < 260;
-  return (hasOnlyIntroTone && !hasBulletsOrSteps) || (shortReply && !hasActionWords);
+  const tooShallowForContext = hasAnalysisContext && cleaned.length < 650 && sectionMarkers < 3;
+  return (hasOnlyIntroTone && !hasBulletsOrSteps) || (shortReply && !hasActionWords) || tooShallowForContext;
 };
 
 const parseContextField = (context: string, label: string) => {
@@ -159,53 +179,67 @@ const parseContextField = (context: string, label: string) => {
   return match?.[1]?.trim() || '';
 };
 
+const parseContextFieldAny = (context: string, labels: string[]) => {
+  for (const label of labels) {
+    const value = parseContextField(context, label);
+    if (value) {
+      return value;
+    }
+  }
+  return '';
+};
+
 const buildInvestorFallbackReply = (context: string, message: string) => {
-  const action = parseContextField(context, 'Action') || 'wait';
-  const confidence = parseContextField(context, 'Confidence') || '—';
-  const riskLevel = parseContextField(context, 'Risk level') || '—';
-  const entryPlan = parseContextField(context, 'Entry plan') || 'Вход частями после подтверждения сигнала.';
-  const exitPlan = parseContextField(context, 'Exit plan') || 'Определи stop-loss и take-profit заранее.';
+  const action = parseContextFieldAny(context, ['Действие', 'Action']) || 'wait';
+  const confidence = parseContextFieldAny(context, ['Уверенность', 'Confidence']) || '—';
+  const riskLevel = parseContextFieldAny(context, ['Уровень риска', 'Risk level']) || '—';
+  const entryPlan = parseContextFieldAny(context, ['План входа', 'Entry plan']) || 'Вход частями после подтверждения сигнала.';
+  const exitPlan = parseContextFieldAny(context, ['План выхода', 'Exit plan']) || 'Определи stop-loss и take-profit заранее.';
   const basePnl = parseContextField(context, 'Базовый PnL') || '—';
   const pnlRange = parseContextField(context, 'Оценка PnL') || '—';
-  const logistic = parseContextField(context, 'Logistic Up Probability') || '—';
-  const regression = parseContextField(context, 'Regression Expected Return') || '—';
+  const logistic = parseContextFieldAny(context, ['Вероятность роста', 'Logistic Up Probability']) || '—';
+  const regression = parseContextFieldAny(context, ['Ожидаемая доходность', 'Regression Expected Return']) || '—';
   const ticker = parseContextField(context, 'Тикер') || 'актив';
 
   return [
-    `Короткий разбор по ${ticker} (fallback, без Gemini):`,
-    `1) Текущий сигнал: ${action.toUpperCase()} (confidence ${confidence}, risk ${riskLevel}).`,
-    `2) Риск-профиль: ключевая зона неопределенности видна по ML (Logistic ${logistic}, Regression ${regression}).`,
-    `3) Ожидания по деньгам: база ${basePnl}, рабочий диапазон ${pnlRange}.`,
-    `4) Что делать сейчас: ${entryPlan}`,
-    `5) Контроль риска: ${exitPlan}`,
-    '6) Фичи на будущее: добавить алерты при смене Action, трекинг ошибок прогноза, журнал сделок (план vs факт), backtest по истории, и авто-обновление анализа раз в день.',
-    `7) По твоему запросу "${truncateText(message, 120)}": если хочешь, дальше дам конкретный чеклист на 7 дней по этому активу.`
+    `**Разбор по ${ticker}**`,
+    '',
+    `1. **Итоговый сигнал:** ${action.toUpperCase()} при уверенности ${confidence} и уровне риска ${riskLevel}.`,
+    `2. **ML-картина:** вероятность роста ${logistic}, ожидаемая доходность по регрессии ${regression}.`,
+    `3. **Деньги:** базовый PnL ${basePnl}, рабочий диапазон ${pnlRange}.`,
+    `4. **Что делать сейчас:** ${entryPlan}`,
+    `5. **Контроль риска:** ${exitPlan}`,
+    `6. **Что отслеживать:** смену action/confidence, пробой ключевых уровней, новости по активу, расхождение фактической цены с базовым сценарием.`,
+    '',
+    `По вопросу "${truncateText(message, 120)}": анализ выглядит пригодным как база для решения, но вход лучше делать только с заранее заданными stop-loss, take-profit и датой пересмотра.`
   ].join('\n');
 };
 
 const buildCompanyFallbackReply = (context: string, message: string) => {
   const company = parseContextField(context, 'Компания') || 'компания';
-  const readiness = parseContextField(context, 'Readiness') || 'medium';
-  const confidence = parseContextField(context, 'Confidence') || '—';
-  const recommendation = parseContextField(context, 'Recommendation') || 'Сфокусироваться на улучшении метрик перед активным раундом.';
-  const summary = parseContextField(context, 'Summary') || 'Контекст анализа недоступен полностью.';
-  const revenueGrowth = parseContextField(context, 'Revenue growth') || '—';
-  const ebitdaMargin = parseContextField(context, 'EBITDA margin') || '—';
-  const debtEquity = parseContextField(context, 'Debt/Equity') || '—';
+  const readiness = parseContextFieldAny(context, ['Готовность', 'Readiness']) || 'medium';
+  const confidence = parseContextFieldAny(context, ['Уверенность', 'Confidence']) || '—';
+  const recommendation =
+    parseContextFieldAny(context, ['Рекомендация', 'Recommendation']) || 'Сфокусироваться на улучшении метрик перед активным раундом.';
+  const summary = parseContextFieldAny(context, ['Резюме', 'Summary']) || 'Контекст анализа недоступен полностью.';
+  const revenueGrowth = parseContextFieldAny(context, ['Рост выручки', 'Revenue growth']) || '—';
+  const ebitdaMargin = parseContextFieldAny(context, ['Маржа EBITDA', 'EBITDA margin']) || '—';
+  const debtEquity = parseContextFieldAny(context, ['Долг/капитал', 'Debt/Equity']) || '—';
   const runway = parseContextField(context, 'Runway') || '—';
-  const valuationRange = parseContextField(context, 'Valuation range') || '—';
-  const actionPlan = parseContextField(context, 'Action plan') || 'Подготовить roadmap улучшения KPI на 30 дней.';
+  const valuationRange = parseContextFieldAny(context, ['Диапазон оценки', 'Valuation range']) || '—';
+  const actionPlan = parseContextFieldAny(context, ['План действий', 'Action plan']) || 'Подготовить roadmap улучшения KPI на 30 дней.';
 
   return [
-    `Короткий разбор по ${company} (fallback, без Gemini):`,
-    `1) Готовность к инвестициям: ${readiness.toUpperCase()} (confidence ${confidence}).`,
-    `2) Ключевые риски: Debt/Equity ${debtEquity}, runway ${runway}, волатильность метрик и риск недостижения KPI.`,
-    `3) Текущее состояние по метрикам: рост выручки ${revenueGrowth}, EBITDA margin ${ebitdaMargin}, оценка ${valuationRange}.`,
-    `4) Что делать сейчас: ${recommendation}`,
-    `5) Конкретный план: ${actionPlan}`,
-    '6) Фичи на будущее: автотрекинг KPI, сценарный стресс-тест, сравнение с отраслевыми бенчмарками, PDF-отчет для инвесторов, и алерты при ухудшении метрик.',
-    `7) По твоему запросу "${truncateText(message, 120)}": могу детализировать недельный план для CEO/CFO (операции, финансы, фандрайзинг).`,
-    `Доп. итог: ${summary}`
+    `**Разбор по ${company}**`,
+    '',
+    `1. **Готовность к инвестициям:** ${readiness.toUpperCase()} при уверенности ${confidence}.`,
+    `2. **Метрики:** рост выручки ${revenueGrowth}, маржа EBITDA ${ebitdaMargin}, долг/капитал ${debtEquity}, runway ${runway}.`,
+    `3. **Оценка:** ${valuationRange}.`,
+    `4. **Главный риск:** волатильность метрик и риск недостижения KPI перед раундом.`,
+    `5. **Что делать сейчас:** ${recommendation}`,
+    `6. **План:** ${actionPlan}`,
+    '',
+    `Итог: ${summary}. По вопросу "${truncateText(message, 120)}" фокус должен быть на доказуемости роста, маржинальности и runway.`
   ].join('\n');
 };
 
@@ -304,8 +338,8 @@ export const generateGeminiChatReply = async (params: {
       systemInstruction: baseSystemInstruction,
       history: preparedHistory,
       message: shortMessage,
-      timeoutMs: 11_000,
-      maxOutputTokens: 900,
+      timeoutMs: 18_000,
+      maxOutputTokens: 1800,
       temperature: 0.5,
       backoffMs: 350
     },
@@ -313,17 +347,17 @@ export const generateGeminiChatReply = async (params: {
       systemInstruction: `${baseSystemInstruction}\n\nОтвет строго в структуре:\n1) Вывод\n2) Риски\n3) Действия на сейчас\n4) План на 7-30 дней\n5) Что отслеживать`,
       history: preparedHistory.slice(-6),
       message: shortMessage,
-      timeoutMs: 12_000,
-      maxOutputTokens: 700,
+      timeoutMs: 16_000,
+      maxOutputTokens: 1400,
       temperature: 0.4,
       backoffMs: 550
     },
     {
-      systemInstruction: `${baseSystemInstruction}\n\nКритично: ответ строго краткий, только вывод и конкретные шаги.`,
+      systemInstruction: `${baseSystemInstruction}\n\nКритично: дай завершенный ответ. Не обрывай предложение. Только вывод, риски и конкретные шаги.`,
       history: preparedHistory.slice(-4),
       message: shortMessage,
-      timeoutMs: 13_000,
-      maxOutputTokens: 520,
+      timeoutMs: 12_000,
+      maxOutputTokens: 1000,
       temperature: 0.35,
       backoffMs: 0
     }
@@ -377,9 +411,10 @@ export const generateGeminiChatReply = async (params: {
       }
 
       const text = extractReplyText(payload);
-      if (!text) {
-        const finishReason = payload.candidates?.[0]?.finishReason;
-        if (finishReason === 'MAX_TOKENS' && index < attempts.length - 1) {
+      const finishReason = payload.candidates?.[0]?.finishReason;
+      if (finishReason === 'MAX_TOKENS') {
+        lastError = new Error('GEMINI_TRUNCATED_RESPONSE');
+        if (index < attempts.length - 1) {
           if (attempt.backoffMs > 0) {
             const elapsed = Date.now() - startedAt;
             const remaining = OVERALL_DEADLINE_MS - elapsed;
@@ -389,18 +424,27 @@ export const generateGeminiChatReply = async (params: {
           }
           continue;
         }
+        break;
+      }
+
+      if (!text) {
         throw new Error('GEMINI_EMPTY_RESPONSE');
       }
 
-      if (isLowValueReply(text) && index < attempts.length - 1) {
-        if (attempt.backoffMs > 0) {
-          const elapsed = Date.now() - startedAt;
-          const remaining = OVERALL_DEADLINE_MS - elapsed;
-          if (remaining > attempt.backoffMs + 800) {
-            await waitMs(attempt.backoffMs);
+      const lowValueReply = isLowValueReply(text, Boolean(params.analysisContext));
+      if (lowValueReply) {
+        lastError = new Error('GEMINI_LOW_VALUE_RESPONSE');
+        if (index < attempts.length - 1) {
+          if (attempt.backoffMs > 0) {
+            const elapsed = Date.now() - startedAt;
+            const remaining = OVERALL_DEADLINE_MS - elapsed;
+            if (remaining > attempt.backoffMs + 800) {
+              await waitMs(attempt.backoffMs);
+            }
           }
+          continue;
         }
-        continue;
+        break;
       }
 
       return {

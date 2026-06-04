@@ -32,6 +32,22 @@ const formatUsd = (value: number) => {
   return amount;
 };
 const formatPct = (value: number) => `${value > 0 ? '+' : ''}${value}%`;
+const compactUsdFormatter = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  notation: 'compact',
+  maximumFractionDigits: 1
+});
+const formatCompactUsd = (value: number) => {
+  const amount = compactUsdFormatter.format(Math.abs(value));
+  if (value > 0) {
+    return `+${amount}`;
+  }
+  if (value < 0) {
+    return `-${amount}`;
+  }
+  return amount;
+};
 const formatDate = (value: string) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
@@ -42,6 +58,362 @@ const metricBarWidth = (value: number, lowerIsBetter = false) => {
   return `${clamp(normalized, 4, 100)}%`;
 };
 const scoreBarWidth = (value: number) => `${clamp(value, 6, 100)}%`;
+
+type ProModelScoreChartItem = {
+  label: string;
+  shortLabel: string;
+  value: number;
+  color: string;
+};
+
+type ScenarioOutcomeChartItem = {
+  label: string;
+  pct: number;
+  money?: number;
+};
+
+type BusinessMetricChartItem = {
+  label: string;
+  shortLabel: string;
+  value: number;
+  color: string;
+};
+
+type CompanyScenarioChartItem = {
+  label: string;
+  value: number;
+};
+
+type InvestorAnalysisFormSnapshot = {
+  ticker: string;
+  investmentAmount: string;
+  horizonDays: string;
+  riskTolerance: string;
+  goal: InvestorGoal;
+  targetReturnPct: string;
+  maxLossPct: string;
+  expectationNotes: string;
+};
+
+type CompanyAnalysisFormSnapshot = {
+  companyName: string;
+  industry: string;
+  fundingTarget: string;
+  timelineMonths: string;
+  roundGoal: string;
+  risks: string;
+};
+
+const ProModelScoreChart = ({ items }: { items: ProModelScoreChartItem[] }) => {
+  const baselineY = 136;
+  const maxBarHeight = 96;
+  const chartPoints = items
+    .map((item, index) => {
+      const x = 54 + index * 75 + 18;
+      const y = baselineY - (clamp(item.value, 0, 100) / 100) * maxBarHeight;
+      return `${x},${y}`;
+    })
+    .join(' ');
+
+  return (
+    <div className="mt-3 rounded-xl border border-white/10 bg-slate-900/50 px-3 py-3">
+      <div className="mb-2 flex items-center justify-between gap-3 text-[11px] text-slate-400">
+        <span>Скоры моделей</span>
+        <span>0-100%</span>
+      </div>
+      <svg viewBox="0 0 340 170" role="img" aria-label="График качества Pro-моделей" className="h-44 w-full">
+        {[0, 50, 100].map((tick) => {
+          const y = baselineY - (tick / 100) * maxBarHeight;
+          return (
+            <g key={tick}>
+              <line x1="34" x2="320" y1={y} y2={y} stroke="#334155" strokeDasharray={tick === 0 ? '0' : '4 4'} />
+              <text x="8" y={y + 4} fill="#94a3b8" fontSize="10">
+                {tick}
+              </text>
+            </g>
+          );
+        })}
+        {items.map((item, index) => {
+          const barHeight = (clamp(item.value, 0, 100) / 100) * maxBarHeight;
+          const x = 54 + index * 75;
+          const y = baselineY - barHeight;
+          return (
+            <g key={item.label}>
+              <rect x={x} y={y} width="36" height={barHeight} rx="7" fill={item.color} opacity="0.9" />
+              <text x={x + 18} y={y - 8} textAnchor="middle" fill="#e2e8f0" fontSize="11" fontWeight="700">
+                {item.value}%
+              </text>
+              <text x={x + 18} y="158" textAnchor="middle" fill="#cbd5e1" fontSize="10" fontWeight="600">
+                {item.shortLabel}
+              </text>
+            </g>
+          );
+        })}
+        <polyline points={chartPoints} fill="none" stroke="#e2e8f0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        {items.map((item, index) => {
+          const cx = 54 + index * 75 + 18;
+          const cy = baselineY - (clamp(item.value, 0, 100) / 100) * maxBarHeight;
+          return <circle key={`point-${item.label}`} cx={cx} cy={cy} r="4" fill="#020617" stroke={item.color} strokeWidth="2.5" />;
+        })}
+      </svg>
+    </div>
+  );
+};
+
+const ScenarioOutcomeChart = ({ items }: { items: ScenarioOutcomeChartItem[] }) => {
+  const zeroY = 84;
+  const maxBarHeight = 52;
+  const maxPctAbs = Math.max(1, ...items.map((item) => Math.abs(item.pct)));
+  const moneyValues = items.flatMap((item) => (item.money === undefined ? [] : [item.money]));
+  const maxMoneyAbs = Math.max(1, ...moneyValues.map((value) => Math.abs(value)));
+
+  const renderBars = (mode: 'pct' | 'money') => {
+    const maxAbs = mode === 'pct' ? maxPctAbs : maxMoneyAbs;
+    return items.map((item, index) => {
+      const value = mode === 'pct' ? item.pct : item.money;
+      if (value === undefined) {
+        return null;
+      }
+      const height = (Math.abs(value) / maxAbs) * maxBarHeight;
+      const x = 58 + index * 80;
+      const y = value >= 0 ? zeroY - height : zeroY;
+      const fill = value >= 0 ? '#34d399' : '#fb7185';
+      const label = mode === 'pct' ? formatPct(value) : formatCompactUsd(value);
+
+      return (
+        <g key={`${mode}-${item.label}`}>
+          <rect x={x} y={y} width="42" height={Math.max(height, 3)} rx="7" fill={fill} opacity="0.92" />
+          <text
+            x={x + 21}
+            y={value >= 0 ? y - 7 : y + height + 15}
+            textAnchor="middle"
+            fill="#e2e8f0"
+            fontSize="10"
+            fontWeight="700"
+          >
+            {label}
+          </text>
+          <text x={x + 21} y="176" textAnchor="middle" fill="#cbd5e1" fontSize="11" fontWeight="700">
+            {item.label}
+          </text>
+        </g>
+      );
+    });
+  };
+
+  return (
+    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className="rounded-xl border border-white/10 bg-slate-900/50 px-3 py-3">
+        <div className="mb-2 flex items-center justify-between gap-3 text-[11px] text-slate-400">
+          <span>Доходность</span>
+          <span>%</span>
+        </div>
+        <svg viewBox="0 0 320 190" role="img" aria-label="Сценарии доходности в процентах" className="h-44 w-full">
+          <line x1="28" x2="300" y1="32" y2="32" stroke="#334155" strokeDasharray="4 4" />
+          <line x1="28" x2="300" y1={zeroY} y2={zeroY} stroke="#64748b" strokeWidth="1.2" />
+          <line x1="28" x2="300" y1="136" y2="136" stroke="#334155" strokeDasharray="4 4" />
+          <text x="8" y="35" fill="#94a3b8" fontSize="10">
+            +
+          </text>
+          <text x="8" y={zeroY + 4} fill="#94a3b8" fontSize="10">
+            0
+          </text>
+          <text x="8" y="139" fill="#94a3b8" fontSize="10">
+            -
+          </text>
+          {renderBars('pct')}
+        </svg>
+      </div>
+
+      {moneyValues.length ? (
+        <div className="rounded-xl border border-white/10 bg-slate-900/50 px-3 py-3">
+          <div className="mb-2 flex items-center justify-between gap-3 text-[11px] text-slate-400">
+            <span>Сумма PnL</span>
+            <span>$</span>
+          </div>
+          <svg viewBox="0 0 320 190" role="img" aria-label="Сценарии прибыли и убытка в долларах" className="h-44 w-full">
+            <line x1="28" x2="300" y1="32" y2="32" stroke="#334155" strokeDasharray="4 4" />
+            <line x1="28" x2="300" y1={zeroY} y2={zeroY} stroke="#64748b" strokeWidth="1.2" />
+            <line x1="28" x2="300" y1="136" y2="136" stroke="#334155" strokeDasharray="4 4" />
+            <text x="8" y="35" fill="#94a3b8" fontSize="10">
+              +
+            </text>
+            <text x="8" y={zeroY + 4} fill="#94a3b8" fontSize="10">
+              0
+            </text>
+            <text x="8" y="139" fill="#94a3b8" fontSize="10">
+              -
+            </text>
+            {renderBars('money')}
+          </svg>
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+const BusinessMetricsChart = ({ items }: { items: BusinessMetricChartItem[] }) => {
+  const zeroY = 92;
+  const maxBarHeight = 54;
+  const maxAbs = Math.max(1, ...items.map((item) => Math.abs(item.value)));
+  const linePoints = items
+    .map((item, index) => {
+      const x = 54 + index * 75 + 18;
+      const y = zeroY - (item.value / maxAbs) * maxBarHeight;
+      return `${x},${y}`;
+    })
+    .join(' ');
+
+  return (
+    <div className="mt-3 rounded-xl border border-white/10 bg-slate-900/50 px-3 py-3">
+      <div className="mb-2 flex items-center justify-between gap-3 text-[11px] text-slate-400">
+        <span>Рост и маржинальность</span>
+        <span>%</span>
+      </div>
+      <svg viewBox="0 0 340 190" role="img" aria-label="График бизнес-метрик компании" className="h-44 w-full">
+        <line x1="34" x2="320" y1="38" y2="38" stroke="#334155" strokeDasharray="4 4" />
+        <line x1="34" x2="320" y1={zeroY} y2={zeroY} stroke="#64748b" strokeWidth="1.2" />
+        <line x1="34" x2="320" y1="146" y2="146" stroke="#334155" strokeDasharray="4 4" />
+        <text x="8" y="41" fill="#94a3b8" fontSize="10">
+          +
+        </text>
+        <text x="8" y={zeroY + 4} fill="#94a3b8" fontSize="10">
+          0
+        </text>
+        <text x="8" y="149" fill="#94a3b8" fontSize="10">
+          -
+        </text>
+        {items.map((item, index) => {
+          const height = (Math.abs(item.value) / maxAbs) * maxBarHeight;
+          const x = 54 + index * 75;
+          const y = item.value >= 0 ? zeroY - height : zeroY;
+          return (
+            <g key={item.label}>
+              <rect x={x} y={y} width="36" height={Math.max(height, 3)} rx="7" fill={item.color} opacity="0.9" />
+              <text
+                x={x + 18}
+                y={item.value >= 0 ? y - 7 : y + height + 15}
+                textAnchor="middle"
+                fill="#e2e8f0"
+                fontSize="10"
+                fontWeight="700"
+              >
+                {formatPct(item.value)}
+              </text>
+              <text x={x + 18} y="176" textAnchor="middle" fill="#cbd5e1" fontSize="10" fontWeight="700">
+                {item.shortLabel}
+              </text>
+            </g>
+          );
+        })}
+        <polyline points={linePoints} fill="none" stroke="#e2e8f0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        {items.map((item, index) => {
+          const cx = 54 + index * 75 + 18;
+          const cy = zeroY - (item.value / maxAbs) * maxBarHeight;
+          return <circle key={`business-point-${item.label}`} cx={cx} cy={cy} r="4" fill="#020617" stroke={item.color} strokeWidth="2.5" />;
+        })}
+      </svg>
+    </div>
+  );
+};
+
+const CompanyScenarioValuationChart = ({
+  scenarios,
+  valuation
+}: {
+  scenarios: CompanyScenarioChartItem[];
+  valuation?: { low: number; high: number };
+}) => {
+  const zeroY = 84;
+  const maxBarHeight = 52;
+  const maxAbs = Math.max(1, ...scenarios.map((item) => Math.abs(item.value)));
+  const valuationMidpoint = valuation ? (valuation.low + valuation.high) / 2 : undefined;
+
+  return (
+    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      {valuation ? (
+        <div className="rounded-xl border border-white/10 bg-slate-900/50 px-3 py-3">
+          <div className="mb-2 flex items-center justify-between gap-3 text-[11px] text-slate-400">
+            <span>Диапазон оценки</span>
+            <span>{compactUsdFormatter.format(valuation.high)}</span>
+          </div>
+          <svg viewBox="0 0 320 190" role="img" aria-label="Диапазон оценки компании" className="h-44 w-full">
+            <line x1="44" x2="276" y1="92" y2="92" stroke="#334155" strokeWidth="18" strokeLinecap="round" />
+            <line x1="44" x2="276" y1="92" y2="92" stroke="#22d3ee" strokeWidth="18" strokeLinecap="round" />
+            <circle cx="44" cy="92" r="7" fill="#020617" stroke="#22d3ee" strokeWidth="3" />
+            <circle cx="276" cy="92" r="7" fill="#020617" stroke="#34d399" strokeWidth="3" />
+            <circle cx="160" cy="92" r="7" fill="#020617" stroke="#e2e8f0" strokeWidth="3" />
+            <text x="44" y="64" textAnchor="middle" fill="#e2e8f0" fontSize="12" fontWeight="700">
+              {compactUsdFormatter.format(valuation.low)}
+            </text>
+            <text x="160" y="124" textAnchor="middle" fill="#cbd5e1" fontSize="11" fontWeight="700">
+              {valuationMidpoint !== undefined ? compactUsdFormatter.format(valuationMidpoint) : ''}
+            </text>
+            <text x="276" y="64" textAnchor="middle" fill="#e2e8f0" fontSize="12" fontWeight="700">
+              {compactUsdFormatter.format(valuation.high)}
+            </text>
+            <text x="44" y="158" textAnchor="middle" fill="#94a3b8" fontSize="10">
+              Мин
+            </text>
+            <text x="160" y="158" textAnchor="middle" fill="#94a3b8" fontSize="10">
+              Средняя
+            </text>
+            <text x="276" y="158" textAnchor="middle" fill="#94a3b8" fontSize="10">
+              Макс
+            </text>
+          </svg>
+        </div>
+      ) : null}
+
+      {scenarios.length ? (
+        <div className="rounded-xl border border-white/10 bg-slate-900/50 px-3 py-3">
+          <div className="mb-2 flex items-center justify-between gap-3 text-[11px] text-slate-400">
+            <span>Сценарии развития</span>
+            <span>%</span>
+          </div>
+          <svg viewBox="0 0 320 190" role="img" aria-label="Сценарии развития компании" className="h-44 w-full">
+            <line x1="28" x2="300" y1="32" y2="32" stroke="#334155" strokeDasharray="4 4" />
+            <line x1="28" x2="300" y1={zeroY} y2={zeroY} stroke="#64748b" strokeWidth="1.2" />
+            <line x1="28" x2="300" y1="136" y2="136" stroke="#334155" strokeDasharray="4 4" />
+            <text x="8" y="35" fill="#94a3b8" fontSize="10">
+              +
+            </text>
+            <text x="8" y={zeroY + 4} fill="#94a3b8" fontSize="10">
+              0
+            </text>
+            <text x="8" y="139" fill="#94a3b8" fontSize="10">
+              -
+            </text>
+            {scenarios.map((item, index) => {
+              const height = (Math.abs(item.value) / maxAbs) * maxBarHeight;
+              const x = 58 + index * 80;
+              const y = item.value >= 0 ? zeroY - height : zeroY;
+              const fill = item.value >= 0 ? '#34d399' : '#fb7185';
+              return (
+                <g key={item.label}>
+                  <rect x={x} y={y} width="42" height={Math.max(height, 3)} rx="7" fill={fill} opacity="0.92" />
+                  <text
+                    x={x + 21}
+                    y={item.value >= 0 ? y - 7 : y + height + 15}
+                    textAnchor="middle"
+                    fill="#e2e8f0"
+                    fontSize="10"
+                    fontWeight="700"
+                  >
+                    {formatPct(item.value)}
+                  </text>
+                  <text x={x + 21} y="176" textAnchor="middle" fill="#cbd5e1" fontSize="11" fontWeight="700">
+                    {item.label}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      ) : null}
+    </div>
+  );
+};
 
 const investorActionUi = {
   buy: {
@@ -120,6 +492,7 @@ const buildInvestorAiContext = (params: {
   } = params;
 
   const market = analysis.marketSnapshot;
+  const analyzedTicker = market?.resolvedTicker || ticker.toUpperCase();
   const mlSignals = analysis.mlSignals;
   const scenarios = analysis.scenarios;
   const range = analysis.expectedRangePct;
@@ -136,7 +509,8 @@ const buildInvestorAiContext = (params: {
 
   return [
     'Анкета инвестора:',
-    `- Тикер: ${ticker.toUpperCase()}`,
+    `- Тикер: ${analyzedTicker}`,
+    `- Запрошенный тикер: ${ticker.toUpperCase()}`,
     `- Сумма: $${investmentAmount || '—'}`,
     `- Горизонт: ${horizonDays || '—'} дней`,
     `- Риск-толерантность: ${riskTolerance || '—'} / 10`,
@@ -146,37 +520,37 @@ const buildInvestorAiContext = (params: {
     `- Комментарий инвестора: ${expectationNotes.trim() || '—'}`,
     '',
     'Результат анализа:',
-    `- Action: ${analysis.action}`,
-    `- Confidence: ${analysis.confidence}%`,
-    `- Risk level: ${analysis.riskLevel}`,
-    `- Summary: ${shortText(analysis.summary, 260)}`,
+    `- Действие: ${analysis.action}`,
+    `- Уверенность: ${analysis.confidence}%`,
+    `- Уровень риска: ${analysis.riskLevel}`,
+    `- Резюме: ${shortText(analysis.summary, 260)}`,
     '',
     'Рыночный снапшот:',
     `- Источник: ${market?.source || '—'}`,
     `- Компания: ${market?.companyName || '—'}`,
-    `- Тикер: ${market?.resolvedTicker || ticker.toUpperCase()}`,
+    `- Рыночный тикер: ${analyzedTicker}`,
     `- Цена актива: ${market?.assetLastPrice ?? '—'}`,
     `- Индекс: ${market?.marketLastPrice ?? '—'}`,
     `- Исторических точек: ${market?.points ?? '—'}`,
     '',
     'ML сигналы:',
-    `- Logistic Up Probability: ${mlSignals?.logisticUpProbability ?? '—'}%`,
-    `- Regression Expected Return: ${mlSignals?.regressionExpectedReturn ?? '—'}%`,
-    `- Pattern Confidence: ${mlSignals?.patternConfidence ?? '—'}%`,
+    `- Вероятность роста: ${mlSignals?.logisticUpProbability ?? '—'}%`,
+    `- Ожидаемая доходность: ${mlSignals?.regressionExpectedReturn ?? '—'}%`,
+    `- Уверенность паттерна: ${mlSignals?.patternConfidence ?? '—'}%`,
     '',
     'Доходность и деньги:',
     `- Диапазон доходности: ${range ? `${range.downside}% ... ${range.upside}%` : '—'}`,
     `- Оценка PnL: ${estimated ? `${formatUsd(estimated.downside)} ... ${formatUsd(estimated.upside)}` : '—'}`,
     `- Базовый PnL: ${estimated ? formatUsd(estimated.base) : '—'}`,
-    `- Сценарии доходности (Bull/Base/Bear): ${
+    `- Сценарии доходности (рост/база/снижение): ${
       scenarios ? `${scenarios.bull}% / ${scenarios.base}% / ${scenarios.bear}%` : '—'
     }`,
-    `- Сценарии PnL (Bull/Base/Bear): ${
+    `- Сценарии PnL (рост/база/снижение): ${
       scenarioPnL ? `${formatUsd(scenarioPnL.bull)} / ${formatUsd(scenarioPnL.base)} / ${formatUsd(scenarioPnL.bear)}` : '—'
     }`,
     '',
-    `Entry plan: ${analysis.entryPlan || '—'}`,
-    `Exit plan: ${analysis.exitPlan || '—'}`,
+    `План входа: ${analysis.entryPlan || '—'}`,
+    `План выхода: ${analysis.exitPlan || '—'}`,
     '',
     `Ключевые сигналы: ${analysis.keySignals.map((item) => shortText(item, 80)).join(' | ')}`,
     `Топ-новости макро: ${macro.length ? macro.join(' | ') : '—'}`,
@@ -209,42 +583,42 @@ const buildCompanyAiContext = (params: {
   return [
     'Анкета компании:',
     `- Компания: ${companyName.trim() || '—'}`,
-    `- Industry: ${industry.trim() || '—'}`,
-    `- Funding target: ${fundingTarget || '—'}`,
-    `- Timeline months: ${timelineMonths || '—'}`,
-    `- Round goal: ${roundGoal.trim() || '—'}`,
-    `- Risks input: ${risks.trim() || '—'}`,
+    `- Индустрия: ${industry.trim() || '—'}`,
+    `- Сумма привлечения: ${fundingTarget || '—'}`,
+    `- Срок достижения KPI: ${timelineMonths || '—'}`,
+    `- Цель раунда: ${roundGoal.trim() || '—'}`,
+    `- Риски: ${risks.trim() || '—'}`,
     '',
     'Результат анализа:',
-    `- Readiness: ${analysis.readiness}`,
-    `- Confidence: ${analysis.confidence}%`,
-    `- Summary: ${shortText(analysis.summary, 260)}`,
-    `- Recommendation: ${shortText(analysis.recommendation, 260)}`,
-    `- Score: ${analysis.score ?? '—'}`,
+    `- Готовность: ${analysis.readiness}`,
+    `- Уверенность: ${analysis.confidence}%`,
+    `- Резюме: ${shortText(analysis.summary, 260)}`,
+    `- Рекомендация: ${shortText(analysis.recommendation, 260)}`,
+    `- Оценка: ${analysis.score ?? '—'}`,
     '',
     'Финансовые метрики:',
-    `- Revenue growth: ${benchmarks?.revenueGrowthPct ?? '—'}%`,
-    `- EBITDA margin: ${benchmarks?.ebitdaMarginPct ?? '—'}%`,
-    `- Net margin: ${benchmarks?.netMarginPct ?? '—'}%`,
-    `- Cash flow margin: ${benchmarks?.cashFlowMarginPct ?? '—'}%`,
-    `- Debt/Equity: ${benchmarks?.debtToEquity ?? '—'}`,
+    `- Рост выручки: ${benchmarks?.revenueGrowthPct ?? '—'}%`,
+    `- Маржа EBITDA: ${benchmarks?.ebitdaMarginPct ?? '—'}%`,
+    `- Чистая маржа: ${benchmarks?.netMarginPct ?? '—'}%`,
+    `- Маржа cash flow: ${benchmarks?.cashFlowMarginPct ?? '—'}%`,
+    `- Долг/капитал: ${benchmarks?.debtToEquity ?? '—'}`,
     `- Runway: ${benchmarks?.runwayMonths ?? '—'} мес`,
-    `- Valuation range: ${
+    `- Диапазон оценки: ${
       valuation ? `$${valuation.low.toLocaleString('en-US')} ... $${valuation.high.toLocaleString('en-US')}` : '—'
     }`,
-    `- Scenarios (Best/Base/Stress): ${
+    `- Сценарии (лучший/базовый/стресс): ${
       scenarios ? `${scenarios.best}% / ${scenarios.base}% / ${scenarios.stress}%` : '—'
     }`,
     '',
     'ML-метрики качества:',
-    `- Revenue Trend R2: ${analysis.mlMetrics?.revenueTrendR2Pct ?? '—'}%`,
-    `- Forecast MAE: ${analysis.mlMetrics?.forecastMaePct ?? '—'}%`,
-    `- Margin Stability: ${analysis.mlMetrics?.marginStabilityPct ?? '—'}%`,
+    `- Тренд выручки R2: ${analysis.mlMetrics?.revenueTrendR2Pct ?? '—'}%`,
+    `- Ошибка прогноза MAE: ${analysis.mlMetrics?.forecastMaePct ?? '—'}%`,
+    `- Стабильность маржи: ${analysis.mlMetrics?.marginStabilityPct ?? '—'}%`,
     '',
-    `- Key signals: ${analysis.keySignals.map((item) => shortText(item, 80)).join(' | ')}`,
-    `- Action plan: ${analysis.actionPlan?.map((item) => shortText(item, 120)).join(' | ') || '—'}`,
-    `- Top macro news: ${macro.length ? macro.join(' | ') : '—'}`,
-    `- Top geopolitics news: ${geopolitical.length ? geopolitical.join(' | ') : '—'}`
+    `- Ключевые сигналы: ${analysis.keySignals.map((item) => shortText(item, 80)).join(' | ')}`,
+    `- План действий: ${analysis.actionPlan?.map((item) => shortText(item, 120)).join(' | ') || '—'}`,
+    `- Топ-новости макро: ${macro.length ? macro.join(' | ') : '—'}`,
+    `- Топ-новости геополитика: ${geopolitical.length ? geopolitical.join(' | ') : '—'}`
   ].join('\n');
 };
 
@@ -343,6 +717,7 @@ const DashboardWorkspacePage = () => {
   const [expectationNotes, setExpectationNotes] = useState('');
 
   const [analysisResult, setAnalysisResult] = useState<InvestorAnalysisResult | null>(null);
+  const [investorAnalysisFormSnapshot, setInvestorAnalysisFormSnapshot] = useState<InvestorAnalysisFormSnapshot | null>(null);
   const [analysisError, setAnalysisError] = useState('');
   const [analysisLoading, setAnalysisLoading] = useState(false);
 
@@ -355,6 +730,7 @@ const DashboardWorkspacePage = () => {
   const [companyFileName, setCompanyFileName] = useState('');
   const [companyMetrics, setCompanyMetrics] = useState<CompanyMetricRow[]>([]);
   const [companyAnalysisResult, setCompanyAnalysisResult] = useState<CompanyAnalysisResult | null>(null);
+  const [companyAnalysisFormSnapshot, setCompanyAnalysisFormSnapshot] = useState<CompanyAnalysisFormSnapshot | null>(null);
   const [companyAnalysisError, setCompanyAnalysisError] = useState('');
   const [companyAnalysisLoading, setCompanyAnalysisLoading] = useState(false);
   const [isAiChatOpen, setIsAiChatOpen] = useState(false);
@@ -437,6 +813,16 @@ const DashboardWorkspacePage = () => {
       });
 
       setAnalysisResult(response.analysis);
+      setInvestorAnalysisFormSnapshot({
+        ticker: parsedTicker,
+        investmentAmount: String(parsedInvestmentAmount),
+        horizonDays: String(parsedHorizonDays),
+        riskTolerance: String(parsedRiskTolerance),
+        goal,
+        targetReturnPct: targetReturnPct ? String(parsedTargetReturn) : '',
+        maxLossPct: maxLossPct ? String(parsedMaxLoss) : '',
+        expectationNotes: expectationNotes.trim()
+      });
     } catch (error) {
       setAnalysisError(error instanceof Error ? error.message : 'Не удалось выполнить анализ');
     } finally {
@@ -470,6 +856,7 @@ const DashboardWorkspacePage = () => {
 
     setCompanyAnalysisError('');
     setCompanyAnalysisResult(null);
+    setCompanyAnalysisFormSnapshot(null);
 
     try {
       const buffer = await file.arrayBuffer();
@@ -546,6 +933,14 @@ const DashboardWorkspacePage = () => {
       });
 
       setCompanyAnalysisResult(response.analysis);
+      setCompanyAnalysisFormSnapshot({
+        companyName: companyName.trim(),
+        industry: industry.trim(),
+        fundingTarget: String(parsedFundingTarget),
+        timelineMonths: String(parsedTimelineMonths),
+        roundGoal: roundGoal.trim(),
+        risks: risks.trim()
+      });
     } catch (error) {
       setCompanyAnalysisError(error instanceof Error ? error.message : 'Не удалось выполнить анализ компании');
     } finally {
@@ -562,33 +957,145 @@ const DashboardWorkspacePage = () => {
   }
 
   const token = getToken() || '';
+  const investorContextForm = investorAnalysisFormSnapshot ?? {
+    ticker,
+    investmentAmount,
+    horizonDays,
+    riskTolerance,
+    goal,
+    targetReturnPct,
+    maxLossPct,
+    expectationNotes
+  };
   const investorAnalysisContext =
     user.role === 'investor' && analysisResult
       ? buildInvestorAiContext({
-          ticker,
-          investmentAmount,
-          horizonDays,
-          riskTolerance,
-          goal,
-          targetReturnPct,
-          maxLossPct,
-          expectationNotes,
+          ticker: investorContextForm.ticker,
+          investmentAmount: investorContextForm.investmentAmount,
+          horizonDays: investorContextForm.horizonDays,
+          riskTolerance: investorContextForm.riskTolerance,
+          goal: investorContextForm.goal,
+          targetReturnPct: investorContextForm.targetReturnPct,
+          maxLossPct: investorContextForm.maxLossPct,
+          expectationNotes: investorContextForm.expectationNotes,
           analysis: analysisResult
         })
       : undefined;
+  const companyContextForm = companyAnalysisFormSnapshot ?? {
+    companyName,
+    industry,
+    fundingTarget,
+    timelineMonths,
+    roundGoal,
+    risks
+  };
   const companyAnalysisContext =
     user.role === 'company' && companyAnalysisResult
       ? buildCompanyAiContext({
-          companyName,
-          industry,
-          fundingTarget,
-          timelineMonths,
-          roundGoal,
-          risks,
+          companyName: companyContextForm.companyName,
+          industry: companyContextForm.industry,
+          fundingTarget: companyContextForm.fundingTarget,
+          timelineMonths: companyContextForm.timelineMonths,
+          roundGoal: companyContextForm.roundGoal,
+          risks: companyContextForm.risks,
           analysis: companyAnalysisResult
         })
       : undefined;
   const analysisContext = investorAnalysisContext || companyAnalysisContext;
+  const proModelScoreItems = analysisResult?.modelScores
+    ? [
+        {
+          label: 'Тренд',
+          shortLabel: 'Тренд',
+          value: analysisResult.modelScores.trend,
+          color: '#22d3ee',
+          colorClass: 'bg-cyan-400',
+          hint: 'Сила текущего ценового тренда.'
+        },
+        {
+          label: 'Фундаментал',
+          shortLabel: 'Фунд.',
+          value: analysisResult.modelScores.fundamentals,
+          color: '#a78bfa',
+          colorClass: 'bg-violet-400',
+          hint: 'Фундаментальная устойчивость актива.'
+        },
+        {
+          label: 'Сентимент',
+          shortLabel: 'Сент.',
+          value: analysisResult.modelScores.sentiment,
+          color: '#818cf8',
+          colorClass: 'bg-indigo-400',
+          hint: 'Новостной и рыночный сентимент.'
+        },
+        {
+          label: 'Риск',
+          shortLabel: 'Риск',
+          value: analysisResult.modelScores.risk,
+          color: '#fb7185',
+          colorClass: 'bg-rose-400',
+          hint: 'Риск-скор: выше = выше риск.'
+        }
+      ]
+    : [];
+  const scenarioOutcomeItems = analysisResult?.scenarios
+    ? [
+        {
+          label: 'Рост',
+          pct: analysisResult.scenarios.bull,
+          money: analysisResult.scenarioPnLUsd?.bull
+        },
+        {
+          label: 'База',
+          pct: analysisResult.scenarios.base,
+          money: analysisResult.scenarioPnLUsd?.base
+        },
+        {
+          label: 'Снижение',
+          pct: analysisResult.scenarios.bear,
+          money: analysisResult.scenarioPnLUsd?.bear
+        }
+      ]
+    : [];
+  const companyBusinessMetricItems = companyAnalysisResult?.benchmarks
+    ? [
+        {
+          label: 'Рост выручки',
+          shortLabel: 'Выручка',
+          value: companyAnalysisResult.benchmarks.revenueGrowthPct,
+          color: '#22d3ee',
+          colorClass: 'bg-cyan-400'
+        },
+        {
+          label: 'Маржа EBITDA',
+          shortLabel: 'EBITDA',
+          value: companyAnalysisResult.benchmarks.ebitdaMarginPct,
+          color: '#a78bfa',
+          colorClass: 'bg-violet-400'
+        },
+        {
+          label: 'Чистая маржа',
+          shortLabel: 'Чистая',
+          value: companyAnalysisResult.benchmarks.netMarginPct,
+          color: '#818cf8',
+          colorClass: 'bg-indigo-400'
+        },
+        {
+          label: 'Маржа cash flow',
+          shortLabel: 'Cash flow',
+          value: companyAnalysisResult.benchmarks.cashFlowMarginPct,
+          color: '#34d399',
+          colorClass: 'bg-emerald-400'
+        }
+      ]
+    : [];
+  const companyScenarioItems = companyAnalysisResult?.scenarios
+    ? [
+        { label: 'Лучший', value: companyAnalysisResult.scenarios.best },
+        { label: 'Базовый', value: companyAnalysisResult.scenarios.base },
+        { label: 'Стресс', value: companyAnalysisResult.scenarios.stress }
+      ]
+    : [];
 
   return (
     <div className="min-h-screen bg-slate-950 px-4 py-10 text-slate-100">
@@ -663,7 +1170,7 @@ const DashboardWorkspacePage = () => {
               </label>
 
               <label>
-                <span className="mb-1 block text-sm text-slate-300">Ожидаемая доходность % (опц.)</span>
+                <span className="mb-1 block text-sm text-slate-300">Ожидаемая доходность %</span>
                 <input
                   value={targetReturnPct}
                   onChange={(event) => setTargetReturnPct(event.target.value)}
@@ -672,7 +1179,7 @@ const DashboardWorkspacePage = () => {
               </label>
 
               <label>
-                <span className="mb-1 block text-sm text-slate-300">Макс. просадка % (опц.)</span>
+                <span className="mb-1 block text-sm text-slate-300">Макс. просадка %</span>
                 <input
                   value={maxLossPct}
                   onChange={(event) => setMaxLossPct(event.target.value)}
@@ -681,7 +1188,7 @@ const DashboardWorkspacePage = () => {
               </label>
 
               <label className="md:col-span-2">
-                <span className="mb-1 block text-sm text-slate-300">Что ожидаешь от инвестиции (опц.)</span>
+                <span className="mb-1 block text-sm text-slate-300">Что ожидаешь от инвестиции</span>
                 <textarea
                   rows={3}
                   value={expectationNotes}
@@ -824,17 +1331,17 @@ const DashboardWorkspacePage = () => {
                       </p>
                       <div className="mt-3 space-y-3">
                         <div className="rounded-lg border border-white/10 bg-slate-900/50 px-3 py-2 text-sm text-slate-200">
-                          <p className="text-xs text-slate-400">Logistic Up Probability</p>
+                          <p className="text-xs text-slate-400">Вероятность роста</p>
                           <p className="mt-1 font-semibold">{analysisResult.mlSignals.logisticUpProbability}%</p>
                           <p className="mt-1 text-xs text-slate-400">Вероятность роста в модели направления движения.</p>
                         </div>
                         <div className="rounded-lg border border-white/10 bg-slate-900/50 px-3 py-2 text-sm text-slate-200">
-                          <p className="text-xs text-slate-400">Regression Expected Return</p>
+                          <p className="text-xs text-slate-400">Ожидаемая доходность</p>
                           <p className="mt-1 font-semibold">{analysisResult.mlSignals.regressionExpectedReturn}%</p>
                           <p className="mt-1 text-xs text-slate-400">Ожидаемая доходность по регрессионной модели.</p>
                         </div>
                         <div className="rounded-lg border border-white/10 bg-slate-900/50 px-3 py-2 text-sm text-slate-200">
-                          <p className="text-xs text-slate-400">Pattern Confidence</p>
+                          <p className="text-xs text-slate-400">Уверенность паттерна</p>
                           <p className="mt-1 font-semibold">{analysisResult.mlSignals.patternConfidence}%</p>
                           <p className="mt-1 text-xs text-slate-400">Насколько устойчив текущий технический паттерн.</p>
                         </div>
@@ -861,7 +1368,7 @@ const DashboardWorkspacePage = () => {
                         </thead>
                         <tbody>
                           <tr className="border-b border-white/5">
-                            <td className="py-2 pr-3">Directional Accuracy</td>
+                            <td className="py-2 pr-3">Точность направления</td>
                             <td className="py-2 pr-3">{analysisResult.mlMetrics.directionalAccuracyPct}%</td>
                             <td className="py-2 pr-3">
                               <div className="h-2 rounded-full bg-slate-800">
@@ -874,7 +1381,7 @@ const DashboardWorkspacePage = () => {
                             <td className="py-2">Чем выше, тем точнее направление движения цены.</td>
                           </tr>
                           <tr className="border-b border-white/5">
-                            <td className="py-2 pr-3">Up Precision</td>
+                            <td className="py-2 pr-3">Точность сигналов роста</td>
                             <td className="py-2 pr-3">{analysisResult.mlMetrics.upPrecisionPct}%</td>
                             <td className="py-2 pr-3">
                               <div className="h-2 rounded-full bg-slate-800">
@@ -887,7 +1394,7 @@ const DashboardWorkspacePage = () => {
                             <td className="py-2">Качество именно сигналов «рост».</td>
                           </tr>
                           <tr>
-                            <td className="py-2 pr-3">Regression MAE</td>
+                            <td className="py-2 pr-3">Ошибка регрессии MAE</td>
                             <td className="py-2 pr-3">{analysisResult.mlMetrics.regressionMaePct}%</td>
                             <td className="py-2 pr-3">
                               <div className="h-2 rounded-full bg-slate-800">
@@ -909,48 +1416,24 @@ const DashboardWorkspacePage = () => {
                   <div className="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-emerald-100">
                     <p className="font-semibold text-white">Pro-модели и сценарии</p>
                     <p className="mt-1 text-xs text-emerald-100/80">
-                      Ниже детальный breakdown: внутренние скоры моделей, диапазоны и сценарии в процентах и в деньгах.
+                      Ниже детальная разбивка: внутренние скоры моделей, диапазоны и сценарии в процентах и в деньгах.
                     </p>
 
                     <div className="mt-4 grid gap-4 lg:grid-cols-2">
                       <div className="rounded-xl border border-white/10 bg-slate-950/45 p-3">
                         <p className="text-sm font-semibold text-white">График качества Pro-моделей</p>
                         <p className="mt-1 text-xs text-slate-400">
-                          Чем выше Trend/Fundamentals/Sentiment, тем сильнее поддержка сценария роста.
+                          Чем выше тренд, фундаментал и сентимент, тем сильнее поддержка сценария роста.
                         </p>
-                        {[
-                          {
-                            label: 'Trend',
-                            value: analysisResult.modelScores.trend,
-                            color: 'bg-cyan-400',
-                            hint: 'Сила текущего ценового тренда.'
-                          },
-                          {
-                            label: 'Fundamentals',
-                            value: analysisResult.modelScores.fundamentals,
-                            color: 'bg-violet-400',
-                            hint: 'Фундаментальная устойчивость актива.'
-                          },
-                          {
-                            label: 'Sentiment',
-                            value: analysisResult.modelScores.sentiment,
-                            color: 'bg-indigo-400',
-                            hint: 'Новостной и рыночный сентимент.'
-                          },
-                          {
-                            label: 'Risk',
-                            value: analysisResult.modelScores.risk,
-                            color: 'bg-rose-400',
-                            hint: 'Риск-скор: выше = выше риск.'
-                          }
-                        ].map((item) => (
+                        <ProModelScoreChart items={proModelScoreItems} />
+                        {proModelScoreItems.map((item) => (
                           <div key={item.label} className="mt-3">
                             <div className="flex items-center justify-between text-xs text-slate-200">
                               <span>{item.label}</span>
                               <span>{item.value}%</span>
                             </div>
                             <div className="mt-1 h-2 rounded-full bg-slate-800">
-                              <div className={`h-2 rounded-full ${item.color}`} style={{ width: scoreBarWidth(item.value) }} />
+                              <div className={`h-2 rounded-full ${item.colorClass}`} style={{ width: scoreBarWidth(item.value) }} />
                             </div>
                             <p className="mt-1 text-[11px] text-slate-400">{item.hint}</p>
                           </div>
@@ -960,7 +1443,7 @@ const DashboardWorkspacePage = () => {
                       <div className="rounded-xl border border-white/10 bg-slate-950/45 p-3">
                         <p className="text-sm font-semibold text-white">Сценарии доходности и суммы</p>
                         <p className="mt-1 text-xs text-slate-400">
-                          Сравнение Bull/Base/Bear по процентам и деньгам для твоей суммы.
+                          Сравнение сценариев роста, базы и снижения по процентам и деньгам для твоей суммы.
                         </p>
                         {analysisResult.expectedRangePct ? (
                           <div className="mt-3 rounded-lg border border-white/10 bg-slate-900/50 px-3 py-2 text-sm text-slate-200">
@@ -968,58 +1451,45 @@ const DashboardWorkspacePage = () => {
                           </div>
                         ) : null}
                         {analysisResult.scenarios ? (
-                          <div className="mt-3 space-y-2">
-                            {[
-                              {
-                                label: 'Bull',
-                                pct: analysisResult.scenarios.bull,
-                                money: analysisResult.scenarioPnLUsd?.bull
-                              },
-                              {
-                                label: 'Base',
-                                pct: analysisResult.scenarios.base,
-                                money: analysisResult.scenarioPnLUsd?.base
-                              },
-                              {
-                                label: 'Bear',
-                                pct: analysisResult.scenarios.bear,
-                                money: analysisResult.scenarioPnLUsd?.bear
-                              }
-                            ].map((item) => (
-                              <div key={item.label} className="rounded-lg border border-white/10 bg-slate-900/50 px-3 py-2">
-                                <div className="flex items-center justify-between text-sm text-slate-100">
-                                  <span>{item.label}</span>
-                                  <span>
-                                    {formatPct(item.pct)} {item.money !== undefined ? `· ${formatUsd(item.money)}` : ''}
-                                  </span>
+                          <>
+                            <ScenarioOutcomeChart items={scenarioOutcomeItems} />
+                            <div className="mt-3 space-y-2">
+                              {scenarioOutcomeItems.map((item) => (
+                                <div key={item.label} className="rounded-lg border border-white/10 bg-slate-900/50 px-3 py-2">
+                                  <div className="flex items-center justify-between text-sm text-slate-100">
+                                    <span>{item.label}</span>
+                                    <span>
+                                      {formatPct(item.pct)} {item.money !== undefined ? `· ${formatUsd(item.money)}` : ''}
+                                    </span>
+                                  </div>
+                                  <div className="mt-1 h-2 rounded-full bg-slate-800">
+                                    <div
+                                      className={`h-2 rounded-full ${item.pct >= 0 ? 'bg-emerald-400' : 'bg-rose-400'}`}
+                                      style={{ width: `${clamp(Math.abs(item.pct) * 4, 8, 100)}%` }}
+                                    />
+                                  </div>
                                 </div>
-                                <div className="mt-1 h-2 rounded-full bg-slate-800">
-                                  <div
-                                    className={`h-2 rounded-full ${item.pct >= 0 ? 'bg-emerald-400' : 'bg-rose-400'}`}
-                                    style={{ width: `${clamp(Math.abs(item.pct) * 4, 8, 100)}%` }}
-                                  />
-                                </div>
-                              </div>
-                            ))}
-                          </div>
+                              ))}
+                            </div>
+                          </>
                         ) : null}
                       </div>
                     </div>
 
                     <div className="mt-4 grid gap-3 md:grid-cols-2">
                       <div className="rounded-xl border border-white/10 bg-slate-950/45 p-3 text-sm text-slate-200">
-                        <p className="text-xs text-slate-400">Entry plan</p>
+                        <p className="text-xs text-slate-400">План входа</p>
                         <p className="mt-1">{analysisResult.entryPlan || 'Нет сигнала для входа.'}</p>
                       </div>
                       <div className="rounded-xl border border-white/10 bg-slate-950/45 p-3 text-sm text-slate-200">
-                        <p className="text-xs text-slate-400">Exit plan</p>
+                        <p className="text-xs text-slate-400">План выхода</p>
                         <p className="mt-1">{analysisResult.exitPlan || 'Нет сигнала для выхода.'}</p>
                       </div>
                     </div>
                   </div>
                 ) : (
                   <div className="rounded-xl border border-white/10 bg-slate-950/40 p-4 text-sm text-slate-300">
-                    Для полного breakdown модели, диапазона и сценариев активируй Pro-план.
+                    Для полной детализации модели, диапазона и сценариев активируй Pro-план.
                   </div>
                 )}
 
@@ -1040,7 +1510,7 @@ const DashboardWorkspacePage = () => {
                               {news.title}
                             </a>
                             <p className="mt-1 text-xs text-slate-400">
-                              {news.source} · {new Date(news.publishedAt).toLocaleDateString()} · impact: {news.impact}
+                              {news.source} · {new Date(news.publishedAt).toLocaleDateString()} · влияние: {news.impact}
                             </p>
                           </li>
                         ))}
@@ -1065,7 +1535,7 @@ const DashboardWorkspacePage = () => {
                               {news.title}
                             </a>
                             <p className="mt-1 text-xs text-slate-400">
-                              {news.source} · {new Date(news.publishedAt).toLocaleDateString()} · impact: {news.impact}
+                              {news.source} · {new Date(news.publishedAt).toLocaleDateString()} · влияние: {news.impact}
                             </p>
                           </li>
                         ))}
@@ -1106,7 +1576,7 @@ const DashboardWorkspacePage = () => {
                 <input
                   value={companyName}
                   onChange={(event) => setCompanyName(event.target.value)}
-                  placeholder="VisionAI Labs"
+                  placeholder="Valora Labs"
                   className="w-full rounded-xl border border-white/15 bg-slate-950/60 px-3 py-2 text-white outline-none ring-cyan-400 transition focus:ring-2"
                 />
               </label>
@@ -1147,7 +1617,7 @@ const DashboardWorkspacePage = () => {
                 />
               </label>
               <label className="md:col-span-2">
-                <span className="mb-1 block text-sm text-slate-300">Ключевые риски (опц.)</span>
+                <span className="mb-1 block text-sm text-slate-300">Ключевые риски</span>
                 <textarea
                   value={risks}
                   onChange={(event) => setRisks(event.target.value)}
@@ -1175,7 +1645,7 @@ const DashboardWorkspacePage = () => {
                 </button>
               </div>
               <p className="mt-2 text-xs text-slate-400">
-                Обязательные колонки: <b>period, revenue, ebitda, netIncome, cashFlow, debt, equity</b>. Опционально:
+                Обязательные колонки: <b>period, revenue, ebitda, netIncome, cashFlow, debt, equity</b>. Дополнительно:
                 activeUsers, burnRate.
               </p>
               {companyFileName ? (
@@ -1190,11 +1660,11 @@ const DashboardWorkspacePage = () => {
                 <table className="w-full text-left text-xs text-slate-300">
                   <thead className="bg-slate-900/70 text-slate-200">
                     <tr>
-                      <th className="px-3 py-2">Period</th>
-                      <th className="px-3 py-2">Revenue</th>
+                      <th className="px-3 py-2">Период</th>
+                      <th className="px-3 py-2">Выручка</th>
                       <th className="px-3 py-2">EBITDA</th>
-                      <th className="px-3 py-2">Net Income</th>
-                      <th className="px-3 py-2">Cash Flow</th>
+                      <th className="px-3 py-2">Чистая прибыль</th>
+                      <th className="px-3 py-2">Cash flow</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1236,14 +1706,14 @@ const DashboardWorkspacePage = () => {
                         companyReadinessUi[companyAnalysisResult.readiness].chipClass
                       }`}
                     >
-                      Readiness: {companyReadinessUi[companyAnalysisResult.readiness].label}
+                      Готовность: {companyReadinessUi[companyAnalysisResult.readiness].label}
                     </span>
                     <span className="rounded-lg border border-white/15 bg-slate-950/50 px-3 py-1 text-xs text-slate-200">
                       Уверенность: {companyAnalysisResult.confidence}%
                     </span>
                     {companyAnalysisResult.score !== undefined ? (
                       <span className="rounded-lg border border-white/15 bg-slate-950/50 px-3 py-1 text-xs text-slate-200">
-                        Score: {companyAnalysisResult.score}
+                        Оценка: {companyAnalysisResult.score}
                       </span>
                     ) : null}
                   </div>
@@ -1272,7 +1742,7 @@ const DashboardWorkspacePage = () => {
                         <p className="mt-1 font-medium">{roundGoal || '—'}</p>
                       </div>
                       <div className="rounded-xl border border-white/10 bg-slate-900/50 p-3">
-                        <p className="text-xs text-slate-400">Funding target</p>
+                        <p className="text-xs text-slate-400">Сумма привлечения</p>
                         <p className="mt-1 font-medium">
                           {Number.isFinite(Number(fundingTarget))
                             ? `$${Number(fundingTarget).toLocaleString('en-US')}`
@@ -1280,7 +1750,7 @@ const DashboardWorkspacePage = () => {
                         </p>
                       </div>
                       <div className="rounded-xl border border-white/10 bg-slate-900/50 p-3">
-                        <p className="text-xs text-slate-400">Timeline</p>
+                        <p className="text-xs text-slate-400">Срок</p>
                         <p className="mt-1 font-medium">{timelineMonths || '—'} мес.</p>
                       </div>
                       <div className="rounded-xl border border-white/10 bg-slate-900/50 p-3">
@@ -1323,7 +1793,7 @@ const DashboardWorkspacePage = () => {
                         </thead>
                         <tbody>
                           <tr className="border-b border-white/5">
-                            <td className="py-2 pr-3">Revenue Trend R²</td>
+                            <td className="py-2 pr-3">Тренд выручки R²</td>
                             <td className="py-2 pr-3">{companyAnalysisResult.mlMetrics.revenueTrendR2Pct}%</td>
                             <td className="py-2 pr-3">
                               <div className="h-2 rounded-full bg-slate-800">
@@ -1336,7 +1806,7 @@ const DashboardWorkspacePage = () => {
                             <td className="py-2">Насколько хорошо тренд выручки объясняется моделью.</td>
                           </tr>
                           <tr className="border-b border-white/5">
-                            <td className="py-2 pr-3">Forecast MAE</td>
+                            <td className="py-2 pr-3">Ошибка прогноза MAE</td>
                             <td className="py-2 pr-3">{companyAnalysisResult.mlMetrics.forecastMaePct}%</td>
                             <td className="py-2 pr-3">
                               <div className="h-2 rounded-full bg-slate-800">
@@ -1349,7 +1819,7 @@ const DashboardWorkspacePage = () => {
                             <td className="py-2">Средняя ошибка прогноза выручки (меньше — лучше).</td>
                           </tr>
                           <tr>
-                            <td className="py-2 pr-3">Margin Stability</td>
+                            <td className="py-2 pr-3">Стабильность маржи</td>
                             <td className="py-2 pr-3">{companyAnalysisResult.mlMetrics.marginStabilityPct}%</td>
                             <td className="py-2 pr-3">
                               <div className="h-2 rounded-full bg-slate-800">
@@ -1380,28 +1850,8 @@ const DashboardWorkspacePage = () => {
                         <p className="mt-1 text-xs text-slate-400">
                           Визуальный срез: рост, маржа, кэш и долговая нагрузка.
                         </p>
-                        {[
-                          {
-                            label: 'Revenue Growth',
-                            value: companyAnalysisResult.benchmarks.revenueGrowthPct,
-                            color: 'bg-cyan-400'
-                          },
-                          {
-                            label: 'EBITDA Margin',
-                            value: companyAnalysisResult.benchmarks.ebitdaMarginPct,
-                            color: 'bg-violet-400'
-                          },
-                          {
-                            label: 'Net Margin',
-                            value: companyAnalysisResult.benchmarks.netMarginPct,
-                            color: 'bg-indigo-400'
-                          },
-                          {
-                            label: 'Cash Flow Margin',
-                            value: companyAnalysisResult.benchmarks.cashFlowMarginPct,
-                            color: 'bg-emerald-400'
-                          }
-                        ].map((item) => (
+                        <BusinessMetricsChart items={companyBusinessMetricItems} />
+                        {companyBusinessMetricItems.map((item) => (
                           <div key={item.label} className="mt-3">
                             <div className="flex items-center justify-between text-xs text-slate-200">
                               <span>{item.label}</span>
@@ -1409,57 +1859,59 @@ const DashboardWorkspacePage = () => {
                             </div>
                             <div className="mt-1 h-2 rounded-full bg-slate-800">
                               <div
-                                className={`h-2 rounded-full ${item.color}`}
+                                className={`h-2 rounded-full ${item.colorClass}`}
                                 style={{ width: `${clamp(Math.abs(item.value) * 2.5, 8, 100)}%` }}
                               />
                             </div>
                           </div>
                         ))}
                         <div className="mt-3 rounded-lg border border-white/10 bg-slate-900/50 px-3 py-2 text-xs text-slate-300">
-                          Debt/Equity: {companyAnalysisResult.benchmarks.debtToEquity} · Runway:{' '}
+                          Долг/капитал: {companyAnalysisResult.benchmarks.debtToEquity} · Runway:{' '}
                           {companyAnalysisResult.benchmarks.runwayMonths} мес.
                         </div>
                       </div>
 
                       <div className="rounded-xl border border-white/10 bg-slate-950/45 p-3">
-                        <p className="text-sm font-semibold text-white">Сценарии и valuation</p>
+                        <p className="text-sm font-semibold text-white">Сценарии и оценка</p>
                         <p className="mt-1 text-xs text-slate-400">
                           Показывает диапазон оценки и возможные сценарии развития.
                         </p>
                         {companyAnalysisResult.valuationRangeUsd ? (
                           <div className="mt-3 rounded-lg border border-white/10 bg-slate-900/50 px-3 py-2 text-sm text-slate-200">
-                            Valuation range: ${companyAnalysisResult.valuationRangeUsd.low.toLocaleString('en-US')} — $
+                            Диапазон оценки: ${companyAnalysisResult.valuationRangeUsd.low.toLocaleString('en-US')} — $
                             {companyAnalysisResult.valuationRangeUsd.high.toLocaleString('en-US')}
                           </div>
                         ) : null}
                         {companyAnalysisResult.scenarios ? (
-                          <div className="mt-3 space-y-2">
-                            {[
-                              { label: 'Best', value: companyAnalysisResult.scenarios.best },
-                              { label: 'Base', value: companyAnalysisResult.scenarios.base },
-                              { label: 'Stress', value: companyAnalysisResult.scenarios.stress }
-                            ].map((item) => (
-                              <div key={item.label} className="rounded-lg border border-white/10 bg-slate-900/50 px-3 py-2">
-                                <div className="flex items-center justify-between text-sm text-slate-100">
-                                  <span>{item.label}</span>
-                                  <span>{formatPct(item.value)}</span>
+                          <>
+                            <CompanyScenarioValuationChart
+                              scenarios={companyScenarioItems}
+                              valuation={companyAnalysisResult.valuationRangeUsd}
+                            />
+                            <div className="mt-3 space-y-2">
+                              {companyScenarioItems.map((item) => (
+                                <div key={item.label} className="rounded-lg border border-white/10 bg-slate-900/50 px-3 py-2">
+                                  <div className="flex items-center justify-between text-sm text-slate-100">
+                                    <span>{item.label}</span>
+                                    <span>{formatPct(item.value)}</span>
+                                  </div>
+                                  <div className="mt-1 h-2 rounded-full bg-slate-800">
+                                    <div
+                                      className={`h-2 rounded-full ${item.value >= 0 ? 'bg-emerald-400' : 'bg-rose-400'}`}
+                                      style={{ width: `${clamp(Math.abs(item.value) * 4, 8, 100)}%` }}
+                                    />
+                                  </div>
                                 </div>
-                                <div className="mt-1 h-2 rounded-full bg-slate-800">
-                                  <div
-                                    className={`h-2 rounded-full ${item.value >= 0 ? 'bg-emerald-400' : 'bg-rose-400'}`}
-                                    style={{ width: `${clamp(Math.abs(item.value) * 4, 8, 100)}%` }}
-                                  />
-                                </div>
-                              </div>
-                            ))}
-                          </div>
+                              ))}
+                            </div>
+                          </>
                         ) : null}
                       </div>
                     </div>
 
                     {companyAnalysisResult.actionPlan?.length ? (
                       <div className="mt-4 rounded-xl border border-white/10 bg-slate-950/45 p-3">
-                        <p className="text-sm font-semibold text-white">Action plan</p>
+                        <p className="text-sm font-semibold text-white">План действий</p>
                         <ul className="mt-2 space-y-2 text-sm text-slate-200">
                           {companyAnalysisResult.actionPlan.map((item) => (
                             <li key={item} className="rounded-lg border border-white/10 bg-slate-900/50 px-3 py-2">
@@ -1472,7 +1924,7 @@ const DashboardWorkspacePage = () => {
                   </div>
                 ) : (
                   <div className="mt-4 rounded-xl border border-white/10 bg-slate-950/40 p-4 text-sm text-slate-300">
-                    Pro-функции заблокированы: детальные бенчмарки, valuation range и action plan.
+                    Pro-функции заблокированы: детальные бенчмарки, диапазон оценки и план действий.
                     <button
                       type="button"
                       onClick={() => navigate('/dashboard')}
@@ -1500,7 +1952,7 @@ const DashboardWorkspacePage = () => {
                               {news.title}
                             </a>
                             <p className="mt-1 text-xs text-slate-400">
-                              {news.source} · {new Date(news.publishedAt).toLocaleDateString()} · impact: {news.impact}
+                              {news.source} · {new Date(news.publishedAt).toLocaleDateString()} · влияние: {news.impact}
                             </p>
                           </li>
                         ))}
@@ -1525,7 +1977,7 @@ const DashboardWorkspacePage = () => {
                               {news.title}
                             </a>
                             <p className="mt-1 text-xs text-slate-400">
-                              {news.source} · {new Date(news.publishedAt).toLocaleDateString()} · impact: {news.impact}
+                              {news.source} · {new Date(news.publishedAt).toLocaleDateString()} · влияние: {news.impact}
                             </p>
                           </li>
                         ))}
@@ -1548,7 +2000,7 @@ const DashboardWorkspacePage = () => {
         onClick={() => setIsAiChatOpen((prev) => !prev)}
         className="fixed bottom-5 right-5 z-40 rounded-xl border border-cyan-300/30 bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-xl shadow-cyan-900/40 transition hover:bg-cyan-400"
       >
-        {isAiChatOpen ? 'Скрыть AI-чат' : 'Открыть AI-чат'}
+        {isAiChatOpen ? 'Скрыть ИИ-чат' : 'Открыть ИИ-чат'}
       </button>
 
       <div

@@ -9,8 +9,8 @@ interface UserWithPassword extends AuthResponseUser {
 }
 
 const DEFAULT_FREE_TARIFF_BY_ROLE: Record<UserRole, string> = {
-  investor: 'Investor Free',
-  company: 'Company Free'
+  investor: 'Инвестор Free',
+  company: 'Компания Free'
 };
 
 const isValidRole = (value: string): value is UserRole => value === 'investor' || value === 'company';

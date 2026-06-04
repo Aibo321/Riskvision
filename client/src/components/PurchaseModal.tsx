@@ -41,7 +41,7 @@ const PurchaseModal = ({ open, token, onClose, onSuccess }: Props) => {
       setCvv('');
       onClose();
     } catch (submitError) {
-      setMessage(submitError instanceof Error ? submitError.message : 'Не удалось провести оплату');
+      setMessage(submitError instanceof Error ? submitError.message : 'Не удалось активировать Pro-доступ');
     } finally {
       setIsLoading(false);
     }
@@ -50,8 +50,8 @@ const PurchaseModal = ({ open, token, onClose, onSuccess }: Props) => {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 px-4">
       <div className="w-full max-w-md rounded-3xl border border-white/15 bg-slate-900 p-6">
-        <h3 className="text-2xl font-bold text-white">Покупка Pro (имитация)</h3>
-        <p className="mt-2 text-sm text-slate-300">Введи тестовые банковские данные, чтобы активировать Pro.</p>
+        <h3 className="text-2xl font-bold text-white">Активация Pro</h3>
+        <p className="mt-2 text-sm text-slate-300">Заполни платежную форму, чтобы активировать Pro-доступ.</p>
 
         <form className="mt-5 space-y-3" onSubmit={handleSubmit}>
           <input
@@ -89,7 +89,7 @@ const PurchaseModal = ({ open, token, onClose, onSuccess }: Props) => {
               disabled={isLoading}
               className="rounded-xl bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {isLoading ? 'Покупаем...' : 'Купить Pro'}
+              {isLoading ? 'Активируем...' : 'Активировать Pro'}
             </button>
             <button
               type="button"

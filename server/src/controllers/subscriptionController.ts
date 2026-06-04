@@ -3,8 +3,8 @@ import { query } from '../config/db';
 import { AuthResponseUser, UserRole } from '../types/auth';
 
 const PRO_TARIFF_BY_ROLE: Record<UserRole, string> = {
-  investor: 'Investor Pro',
-  company: 'Company Pro'
+  investor: 'Инвестор Pro',
+  company: 'Компания Pro'
 };
 
 const isDigits = (value: string, length: number) => new RegExp(`^\\d{${length}}$`).test(value);
@@ -40,7 +40,7 @@ export const purchaseProPlan = async (req: Request, res: Response) => {
     }
 
     return res.status(200).json({
-      message: 'Оплата успешно имитирована, Pro-план активирован',
+      message: 'Pro-план активирован',
       user: result.rows[0]
     });
   } catch {

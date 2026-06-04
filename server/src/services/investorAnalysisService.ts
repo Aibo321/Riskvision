@@ -577,7 +577,7 @@ export const runInvestorAnalysis = (
   const keySignals = [
     `Momentum 30д: ${percent(recentMomentum30)}%`,
     `Ожидаемая волатильность: ${percent(annualizedVolatility)}%`,
-    `ML Up Probability: ${percent(logisticUpProbability)}%`,
+    `Вероятность роста ML: ${percent(logisticUpProbability)}%`,
     `Профиль: ${input.goal}`,
     `Бюджет риска профиля: ${percent(configuredRiskBudget)}%`,
     `Оценка по сумме: ${formatUsd(estimatedPnLUsd.downside)} ... ${formatUsd(estimatedPnLUsd.upside)}`
@@ -634,7 +634,7 @@ export const runInvestorAnalysis = (
       ? `Вход частями: 60% сейчас и 40% после закрепления выше SMA20 (${input.sma20.toFixed(2)}).`
       : action === 'sell'
         ? 'Сократить позицию поэтапно (50% + 50%) и дождаться смены тренда/новостей.'
-        : `Ждать пробой SMA50 (${input.sma50.toFixed(2)}) и рост ML Up Probability выше ${upTrigger.toFixed(1)}%.`;
+        : `Ждать пробой SMA50 (${input.sma50.toFixed(2)}) и рост вероятности ML выше ${upTrigger.toFixed(1)}%.`;
 
   const stopLoss = clamp(4 + riskScore * 11 + riskMismatch * 10, 4, 18);
   const takeProfit = clamp(8 + adjustedOpportunity * 22 + riskAppetite * 3, 8, 35);

@@ -12,7 +12,7 @@ const PublicTopNav = ({ active }: Props) => {
     <header className="sticky top-4 z-10 rounded-2xl border border-white/10 bg-slate-900/70 px-4 py-3 backdrop-blur">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.28em] text-cyan-300">RiskVision</p>
+          <p className="text-xs uppercase tracking-[0.28em] text-cyan-300">Valora</p>
           <p className="text-sm text-slate-300">Система предсказания инвестиционных рисков</p>
         </div>
 
@@ -53,13 +53,13 @@ const PublicTopNav = ({ active }: Props) => {
                 to="/sign-in"
                 className="rounded-xl border border-white/15 px-4 py-2 text-sm text-slate-100 transition hover:border-white/40"
               >
-                Sign In
+                Войти
               </Link>
               <Link
                 to="/sign-up"
                 className="rounded-xl bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-cyan-400"
               >
-                Sign Up
+                Регистрация
               </Link>
             </>
           )}

@@ -21,7 +21,7 @@ const getPoolConfig = () => {
     return {
       host: process.env.DB_HOST || 'localhost',
       port: toNumber(process.env.DB_PORT, 5432),
-      database: process.env.DB_NAME || 'riskvision',
+      database: process.env.DB_NAME || 'valora',
       user: process.env.DB_USER || 'postgres',
       password: String(process.env.DB_PASSWORD ?? '')
     };
@@ -36,7 +36,7 @@ const getPoolConfig = () => {
   return {
     host: 'localhost',
     port: 5432,
-    database: 'riskvision',
+    database: 'valora',
     user: 'postgres',
     password: ''
   };

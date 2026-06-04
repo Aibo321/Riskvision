@@ -16,7 +16,7 @@ type Plan = {
 
 const plans: Plan[] = [
   {
-    title: 'Free Insight',
+    title: 'Базовый',
     audience: 'Для начинающих',
     price: 'Бесплатно',
     description: 'Быстрый ответ по активу: базовая оценка, краткий обзор рисков и мини-рекомендация.',
@@ -24,7 +24,7 @@ const plans: Plan[] = [
     accent: 'from-cyan-500/20 to-sky-500/10'
   },
   {
-    title: 'Investor Pro',
+    title: 'Инвестор Pro',
     audience: 'Для инвесторов',
     price: '$29 / месяц',
     description: 'Продвинутая аналитика с учетом цены, трендов, волатильности и внешнего новостного фона.',
@@ -36,7 +36,7 @@ const plans: Plan[] = [
     accent: 'from-indigo-500/25 to-violet-500/15'
   },
   {
-    title: 'B2B Showcase',
+    title: 'Компания Pro',
     audience: 'Для компаний',
     price: 'Индивидуально',
     description: 'Витрина компании для инвесторов с единой страницей метрик и экспортом PDF-отчетов.',
@@ -147,12 +147,12 @@ const LandingPage = () => {
         <main className="mt-10 flex flex-col gap-8">
           <section className="grid gap-6 xl:grid-cols-[1.05fr_0.95fr]">
             <div className="rounded-3xl border border-white/10 bg-slate-900/75 p-6">
-              <p className="text-xs uppercase tracking-[0.24em] text-cyan-300">RiskVision</p>
+              <p className="text-xs uppercase tracking-[0.24em] text-cyan-300">Valora</p>
               <h1 className="mt-2 text-4xl font-black leading-tight text-white sm:text-5xl">
                 Платформа для оценки инвестиционных рисков
               </h1>
               <p className="mt-4 max-w-2xl text-base text-slate-300">
-                RiskVision собирает рыночные данные, мировые финансовые новости и ML-сигналы в одном окне. В итоге ты
+                Valora собирает рыночные данные, мировые финансовые новости и ML-сигналы в одном окне. В итоге ты
                 получаешь понятное решение: входить, ждать или сокращать риск.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
@@ -172,7 +172,7 @@ const LandingPage = () => {
             </div>
 
             <div className="rounded-3xl border border-white/10 bg-slate-900/75 p-5">
-              <p className="text-2xl font-bold text-white">Earnings events</p>
+              <p className="text-2xl font-bold text-white">Ближайшие отчеты</p>
               <p className="mt-1 text-sm text-slate-400">Ближайшие отчеты компаний</p>
               <div className="mt-4 space-y-3">
                 {earningsEvents.map((event) => (
@@ -218,10 +218,10 @@ const LandingPage = () => {
                 <table className="w-full text-left text-sm text-slate-200">
                   <thead className="bg-slate-900 text-slate-300">
                     <tr>
-                      <th className="px-3 py-2">Symbol</th>
-                      <th className="px-3 py-2">Company</th>
-                      <th className="px-3 py-2">Price</th>
-                      <th className="px-3 py-2">Change %</th>
+                      <th className="px-3 py-2">Тикер</th>
+                      <th className="px-3 py-2">Компания</th>
+                      <th className="px-3 py-2">Цена</th>
+                      <th className="px-3 py-2">Изменение %</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -271,7 +271,7 @@ const LandingPage = () => {
           </section>
 
           <section className="rounded-3xl border border-white/10 bg-slate-900/70 p-6">
-            <p className="text-xs uppercase tracking-[0.24em] text-cyan-300">Почему RiskVision</p>
+            <p className="text-xs uppercase tracking-[0.24em] text-cyan-300">Почему Valora</p>
             <h2 className="mt-2 text-3xl font-bold text-white">Почему стоит пользоваться системой</h2>
             <div className="mt-4 grid gap-3 md:grid-cols-2">
               <div className="rounded-xl border border-white/10 bg-slate-950/45 p-4">
@@ -329,7 +329,7 @@ const LandingPage = () => {
 
         <footer className="mt-12 border-t border-white/10 pt-6 text-sm text-slate-400">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <p>© {new Date().getFullYear()} RiskVision</p>
+            <p>© {new Date().getFullYear()} Valora</p>
             <p>Инвестиционная аналитика с фокусом на риск и прозрачность решений.</p>
           </div>
         </footer>

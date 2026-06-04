@@ -147,9 +147,9 @@ export const runCompanyAnalysis = (input: CompanyAnalysisInput, plan: UserPlan):
 
   const keySignals = [
     `Рост выручки: ${revenueGrowthPct.toFixed(2)}%`,
-    `EBITDA margin: ${ebitdaMarginPct}%`,
-    `Net margin: ${netMarginPct}%`,
-    `Debt/Equity: ${debtToEquity.toFixed(2)}`,
+    `Маржа EBITDA: ${ebitdaMarginPct}%`,
+    `Чистая маржа: ${netMarginPct}%`,
+    `Долг/капитал: ${debtToEquity.toFixed(2)}`,
     `Runway: ${runwayMonths.toFixed(1)} мес.`
   ];
 
@@ -157,7 +157,7 @@ export const runCompanyAnalysis = (input: CompanyAnalysisInput, plan: UserPlan):
     readiness === 'high'
       ? 'Компания готова к активному привлечению инвесторов: можно запускать roadshow и встречи.'
       : readiness === 'medium'
-        ? 'Есть потенциал для привлечения инвестиций, но лучше усилить метрики перед масштабным outreach.'
+        ? 'Есть потенциал для привлечения инвестиций, но лучше усилить метрики перед масштабной коммуникацией с инвесторами.'
         : 'Сначала нужно стабилизировать финметрики и снизить риски, потом выходить к инвесторам.';
 
   const summary = `ML-оценка учитывает рост, маржинальность, долговую нагрузку и устойчивость динамики. Готовность: ${readiness.toUpperCase()}.`;
@@ -189,13 +189,13 @@ export const runCompanyAnalysis = (input: CompanyAnalysisInput, plan: UserPlan):
     actionPlan.push('Поднять темп роста выручки через канал продаж с лучшим CAC/LTV.');
   }
   if (ebitdaMarginPct < 8) {
-    actionPlan.push('Улучшить EBITDA margin: сократить нерентабельные расходы и оптимизировать юнит-экономику.');
+    actionPlan.push('Улучшить маржу EBITDA: сократить нерентабельные расходы и оптимизировать юнит-экономику.');
   }
   if (debtToEquity > 1.4) {
     actionPlan.push('Снизить долговую нагрузку или показать план рефинансирования перед раундом.');
   }
   if (runwayMonths < 9) {
-    actionPlan.push('Увеличить runway минимум до 9-12 месяцев до активного fundraising.');
+    actionPlan.push('Увеличить runway минимум до 9-12 месяцев до активного фандрайзинга.');
   }
   if (actionPlan.length === 0) {
     actionPlan.push('Собрать data room, подготовить investor memo и план roadshow на 8-12 недель.');

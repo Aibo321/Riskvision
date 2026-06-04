@@ -12,9 +12,67 @@ type Props = {
 
 const GREETING_BY_ROLE: Record<UserRole, string> = {
   investor:
-    'Привет! Я AI-ассистент. Могу помочь с тикерами, риском, горизонтом, диверсификацией и разбором результата анализа.',
+    'Привет! Я ИИ-ассистент. Могу помочь с тикерами, риском, горизонтом, диверсификацией и разбором результата анализа.',
   company:
-    'Привет! Я AI-ассистент. Могу помочь с метриками компании, фандрайзингом, подготовкой к встрече с инвесторами и рисками.'
+    'Привет! Я ИИ-ассистент. Могу помочь с метриками компании, фандрайзингом, подготовкой к встрече с инвесторами и рисками.'
+};
+
+const renderInlineMarkdown = (text: string) =>
+  text.split(/(\*\*[^*]+\*\*)/g).map((part, index) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={`${part}-${index}`} className="font-semibold text-white">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return part;
+  });
+
+const FormattedChatMessage = ({ text }: { text: string }) => {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+
+  return (
+    <div className="space-y-2 leading-relaxed">
+      {lines.map((line, index) => {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          return <div key={`space-${index}`} className="h-1" />;
+        }
+
+        const heading = trimmed.match(/^#{1,3}\s+(.+)$/);
+        if (heading) {
+          return (
+            <p key={`heading-${index}`} className="pt-1 text-sm font-semibold text-white">
+              {renderInlineMarkdown(heading[1])}
+            </p>
+          );
+        }
+
+        const numbered = trimmed.match(/^(\d+)[).]\s+(.+)$/);
+        if (numbered) {
+          return (
+            <div key={`numbered-${index}`} className="grid grid-cols-[1.5rem_1fr] gap-2">
+              <span className="text-right text-cyan-200">{numbered[1]}.</span>
+              <p>{renderInlineMarkdown(numbered[2])}</p>
+            </div>
+          );
+        }
+
+        const bullet = trimmed.match(/^[-•]\s+(.+)$/);
+        if (bullet) {
+          return (
+            <div key={`bullet-${index}`} className="grid grid-cols-[1rem_1fr] gap-2">
+              <span className="text-cyan-200">•</span>
+              <p>{renderInlineMarkdown(bullet[1])}</p>
+            </div>
+          );
+        }
+
+        return <p key={`paragraph-${index}`}>{renderInlineMarkdown(trimmed)}</p>;
+      })}
+    </div>
+  );
 };
 
 const AiChatPanel = ({ token, role, plan, analysisContext }: Props) => {
@@ -33,7 +91,7 @@ const AiChatPanel = ({ token, role, plan, analysisContext }: Props) => {
     setMessages([{ role: 'assistant', text: greeting }]);
     setError('');
     setModelUsed('');
-  }, [greeting]);
+  }, [greeting, analysisContext]);
 
   useEffect(() => {
     if (!scrollRef.current) {
@@ -82,8 +140,8 @@ const AiChatPanel = ({ token, role, plan, analysisContext }: Props) => {
     watchdogRef.current = window.setTimeout(() => {
       setIsSending(false);
       sendingLockRef.current = false;
-      setError('AI-чат отвечает слишком долго. Попробуй еще раз.');
-    }, 45_000);
+      setError('ИИ-чат отвечает слишком долго. Попробуй еще раз.');
+    }, 65_000);
 
     setMessages((prev) => [...prev, userMessage]);
     setDraft('');
@@ -121,8 +179,8 @@ const AiChatPanel = ({ token, role, plan, analysisContext }: Props) => {
     <section className="rounded-3xl border border-white/10 bg-slate-900/70 p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-xs uppercase tracking-[0.24em] text-cyan-300">AI чат</p>
-          <h3 className="mt-1 text-xl font-semibold text-white">Вопросы и ответы (Gemini)</h3>
+          <p className="text-xs uppercase tracking-[0.24em] text-cyan-300">ИИ-чат</p>
+          <h3 className="mt-1 text-xl font-semibold text-white">Вопросы и ответы</h3>
         </div>
         <div className="flex items-center gap-2">
           <span className="rounded-lg border border-white/15 bg-slate-950/40 px-2 py-1 text-xs text-slate-300">
@@ -153,7 +211,7 @@ const AiChatPanel = ({ token, role, plan, analysisContext }: Props) => {
 
       <div
         ref={scrollRef}
-        className="mt-4 max-h-80 space-y-3 overflow-y-auto rounded-xl border border-white/10 bg-slate-950/40 p-3"
+        className="mt-4 max-h-[calc(100vh-24rem)] min-h-64 space-y-3 overflow-y-auto rounded-xl border border-white/10 bg-slate-950/40 p-3"
       >
         {messages.map((item, index) => (
           <div
@@ -165,14 +223,14 @@ const AiChatPanel = ({ token, role, plan, analysisContext }: Props) => {
             }`}
           >
             <p className="mb-1 text-xs uppercase tracking-wide text-slate-300">
-              {item.role === 'assistant' ? 'AI' : 'Вы'}
+              {item.role === 'assistant' ? 'ИИ' : 'Вы'}
             </p>
-            <p className="whitespace-pre-wrap">{item.text}</p>
+            <FormattedChatMessage text={item.text} />
           </div>
         ))}
         {isSending ? (
           <div className="rounded-xl border border-cyan-300/20 bg-cyan-400/10 px-3 py-2 text-sm text-cyan-100">
-            AI печатает...
+            ИИ печатает...
           </div>
         ) : null}
       </div>

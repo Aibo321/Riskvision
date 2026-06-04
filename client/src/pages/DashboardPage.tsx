@@ -82,7 +82,7 @@ const DashboardPage = () => {
                 onClick={() => setPurchaseOpen(true)}
                 className="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-400"
               >
-                Купить Pro
+                Активировать Pro
               </button>
             ) : (
               <span className="inline-flex rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-3 py-2 text-sm text-emerald-200">

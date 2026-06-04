@@ -35,13 +35,13 @@ const SignInPage = () => {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-10">
       <div className="w-full max-w-md rounded-3xl border border-white/10 bg-slate-900/80 p-6 shadow-glow backdrop-blur">
-        <p className="text-xs uppercase tracking-[0.26em] text-cyan-300">RiskVision AI</p>
-        <h1 className="mt-2 text-3xl font-bold text-white">Sign In</h1>
+        <p className="text-xs uppercase tracking-[0.26em] text-cyan-300">Valora</p>
+        <h1 className="mt-2 text-3xl font-bold text-white">Вход</h1>
         <p className="mt-2 text-sm text-slate-400">Войди в аккаунт инвестора или компании.</p>
 
         <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
           <label className="block">
-            <span className="mb-1 block text-sm text-slate-300">Email</span>
+            <span className="mb-1 block text-sm text-slate-300">Электронная почта</span>
             <input
               type="email"
               required

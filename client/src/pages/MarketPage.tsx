@@ -6,10 +6,10 @@ import { MarketMoverItem, MarketOverviewResponse } from '../types/market';
 type BoardKey = 'mostActive' | 'trending' | 'topGainers' | 'topLosers';
 
 const boardTabs: Array<{ key: BoardKey; label: string }> = [
-  { key: 'mostActive', label: 'Most Active' },
-  { key: 'trending', label: 'Trending Now' },
-  { key: 'topGainers', label: 'Top Gainers' },
-  { key: 'topLosers', label: 'Top Losers' }
+  { key: 'mostActive', label: 'Самые активные' },
+  { key: 'trending', label: 'В тренде' },
+  { key: 'topGainers', label: 'Лидеры роста' },
+  { key: 'topLosers', label: 'Лидеры снижения' }
 ];
 
 const usd = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -126,14 +126,14 @@ const MarketPage = () => {
                   <table className="w-full min-w-[860px] text-left text-sm text-slate-200">
                     <thead>
                       <tr className="border-b border-white/10 text-slate-300">
-                        <th className="px-3 py-2">Symbol</th>
-                        <th className="px-3 py-2">Name</th>
-                        <th className="px-3 py-2">Price</th>
-                        <th className="px-3 py-2">Change</th>
-                        <th className="px-3 py-2">Change %</th>
-                        <th className="px-3 py-2">Volume</th>
-                        <th className="px-3 py-2">Avg Vol (3M)</th>
-                        <th className="px-3 py-2">Market Cap</th>
+                        <th className="px-3 py-2">Тикер</th>
+                        <th className="px-3 py-2">Название</th>
+                        <th className="px-3 py-2">Цена</th>
+                        <th className="px-3 py-2">Изменение</th>
+                        <th className="px-3 py-2">Изменение %</th>
+                        <th className="px-3 py-2">Объем</th>
+                        <th className="px-3 py-2">Средний объем 3М</th>
+                        <th className="px-3 py-2">Капитализация</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -157,8 +157,8 @@ const MarketPage = () => {
               </div>
 
               <div className="space-y-4">
-                <MarketMiniList title="Top gainers" items={payload.topGainers} />
-                <MarketMiniList title="Top losers" items={payload.topLosers} />
+                <MarketMiniList title="Лидеры роста" items={payload.topGainers} />
+                <MarketMiniList title="Лидеры снижения" items={payload.topLosers} />
               </div>
             </section>
           ) : null}

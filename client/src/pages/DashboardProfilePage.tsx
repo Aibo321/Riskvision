@@ -22,7 +22,7 @@ const investorFields: Field[] = [
 ];
 
 const companyFields: Field[] = [
-  { key: 'companyName', label: 'Название компании', placeholder: 'RiskVision Labs' },
+  { key: 'companyName', label: 'Название компании', placeholder: 'Valora Labs' },
   { key: 'industry', label: 'Отрасль', placeholder: 'AI / FinTech' },
   { key: 'stage', label: 'Стадия компании', placeholder: 'Seed / Series A' },
   { key: 'country', label: 'Страна', placeholder: 'Казахстан' },

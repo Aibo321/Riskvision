@@ -66,7 +66,7 @@ export const chatWithAi = async (req: Request, res: Response) => {
     : undefined;
 
   if (!message) {
-    return res.status(400).json({ message: 'Введи вопрос для AI-чата' });
+    return res.status(400).json({ message: 'Введи вопрос для ИИ-чата' });
   }
   if (message.length > MAX_MESSAGE_LENGTH) {
     return res.status(400).json({ message: `Вопрос слишком длинный (максимум ${MAX_MESSAGE_LENGTH} символов)` });
@@ -84,7 +84,7 @@ export const chatWithAi = async (req: Request, res: Response) => {
     return res.status(200).json(result);
   } catch (error) {
     if (error instanceof Error && error.message === 'GEMINI_API_KEY_MISSING') {
-      return res.status(503).json({ message: 'AI-чат временно недоступен: не настроен GEMINI_API_KEY на сервере' });
+      return res.status(503).json({ message: 'ИИ-чат временно недоступен: не настроен GEMINI_API_KEY на сервере' });
     }
 
     if (error instanceof Error && error.message.startsWith('GEMINI_API_ERROR:')) {
@@ -94,9 +94,9 @@ export const chatWithAi = async (req: Request, res: Response) => {
     }
 
     if (error instanceof Error && error.name === 'AbortError') {
-      return res.status(504).json({ message: 'AI-чат не успел ответить. Попробуй еще раз.' });
+      return res.status(504).json({ message: 'ИИ-чат не успел ответить. Попробуй еще раз.' });
     }
 
-    return res.status(502).json({ message: 'Не удалось получить ответ от AI-чата' });
+    return res.status(502).json({ message: 'Не удалось получить ответ от ИИ-чата' });
   }
 };

@@ -117,14 +117,14 @@ const NewsPage = () => {
               {featured ? (
                 <article className="rounded-3xl border border-white/10 bg-slate-900/70 p-5">
                   <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-slate-800 to-slate-900 p-6">
-                    <p className="text-xs uppercase tracking-[0.22em] text-cyan-300">Featured</p>
+                    <p className="text-xs uppercase tracking-[0.22em] text-cyan-300">Главная новость</p>
                     <h2 className="mt-3 text-3xl font-bold leading-tight text-white">{featured.title}</h2>
                     <p className="mt-3 text-sm text-slate-300">
                       {featured.source} · {formatTimeAgo(featured.publishedAt)} · {categoryLabel[featured.category]}
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <span className={`rounded-lg border px-2 py-1 text-xs ${impactStyles[featured.impact]}`}>
-                        impact: {featured.impact}
+                        влияние: {featured.impact}
                       </span>
                     </div>
                     <a
@@ -153,7 +153,7 @@ const NewsPage = () => {
                         {categoryLabel[item.category]}
                       </span>
                       <span className={`rounded-lg border px-2 py-1 text-xs ${impactStyles[item.impact]}`}>
-                        impact: {item.impact}
+                        влияние: {item.impact}
                       </span>
                     </div>
                   </article>

@@ -48,8 +48,8 @@ const SignUpPage = () => {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-10">
       <div className="w-full max-w-lg rounded-3xl border border-white/10 bg-slate-900/80 p-6 shadow-glow backdrop-blur">
-        <p className="text-xs uppercase tracking-[0.26em] text-cyan-300">RiskVision AI</p>
-        <h1 className="mt-2 text-3xl font-bold text-white">Sign Up</h1>
+        <p className="text-xs uppercase tracking-[0.26em] text-cyan-300">Valora</p>
+        <h1 className="mt-2 text-3xl font-bold text-white">Регистрация</h1>
         <p className="mt-2 text-sm text-slate-400">Создай аккаунт и сразу выбери формат: инвестор или компания.</p>
 
         <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
@@ -66,7 +66,7 @@ const SignUpPage = () => {
           </label>
 
           <label className="block">
-            <span className="mb-1 block text-sm text-slate-300">Email</span>
+            <span className="mb-1 block text-sm text-slate-300">Электронная почта</span>
             <input
               type="email"
               required

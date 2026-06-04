@@ -9,9 +9,17 @@
     "typecheck": "npm run typecheck -w server && npm run typecheck -w client",
     "dev:client": "npm run dev -w client",
     "build:client": "npm run build -w client",
-    "dev:server": "npm run dev -w server"
+    "dev:server": "npm run dev -w server",
+    "presentation": "open as.html"
   },
   "devDependencies": {
     "@types/node": "^25.8.0"
+  },
+  "dependencies": {
+    "pptxgenjs": "^4.0.1",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "react-icons": "^5.6.0",
+    "sharp": "^0.34.5"
   }
 }
